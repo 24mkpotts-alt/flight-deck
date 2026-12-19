@@ -22,14 +22,15 @@ Opened anywhere other than claude.ai, `window.claude` is absent. There the page 
 5. Animations with an "almost Marvel/JARVIS" heads-up-display feel. Use generic HUD motifs (rings, scan lines, corner brackets, glow) and never Marvel names, logos or recognizable designs such as an arc reactor.
 6. A paycheck calculator with taxes, tab-switch animations, and a cumulative GPA entered as current GPA plus credit hours rather than every past class.
 7. An End semester button that rolls graded classes into the cumulative GPA, what-if grades, and an app for their phone.
+8. Class times on the schedule, exams with a study plan, a GPA goal, a page for each class, and correct two-week pay periods.
 
 The user's computer runs Windows, and their time zone is America/Indianapolis. They are in a university rocketry club, so engineering vocabulary is fine.
 
 ## Tabs (`VIEWS`)
 
 - `home`, labeled Overview: a typed summary, a T-minus countdown to the next deadline, an SVG "flight path" of the next 8 days, a month calendar, a list of what's coming up, and today's tasks.
-- `school`: assignments (with a Canvas `.ics` import), a semester GPA dial with what-if grades, a cumulative GPA, and past semesters.
-- `schedule`: weekly strips of work shifts and study time ("blocks"), reminder settings, and an `.ics` export for phone calendars.
+- `school`: classes, exams, assignments (with a Canvas `.ics` import), a semester GPA dial with what-if grades, a cumulative GPA, a GPA goal, and past semesters. Opening a class shows its page in place of the rest of the tab (`openClass`, in memory only).
+- `schedule`: weekly strips of classes, work shifts and study time ("blocks"), reminder settings, and an `.ics` export for phone calendars.
 - `focus`: the task list and the Pomodoro dial.
 - `bills`, labeled **Money**: the bill tracker and the paycheck calculator. The internal key stays `bills` so old saved data still loads.
 - `settings`: account and sync, theme and motion, privacy, a pointer to reminders, the phone app, backup, and erasing the device. On a laptop it's in the side menu. On a phone it's the icon at the top right, because a sixth button doesn't fit the bottom bar at 320 pixels.
@@ -39,10 +40,20 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - Saved under the `localStorage` key `my-planner-v1`. Never rename this key or any item ids, because saved data and synced documents depend on them.
 - `clean(raw)` is the only way data enters `state`, whether from old saves, imports or sync. When adding a field, give it a default and a validation there, and older data must still load.
 - Fields that belong to the device or the sign-in are listed in `DEVICE`. They stay out of sync and backups, and `keepDevice()` carries them across an import. Add any new per-device setting there.
-- The lists are `assignments`, `courses`, `semesters`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs) and `pay` (the paycheck inputs).
+- The lists are `assignments`, `courses`, `semesters`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs), `pay` (the paycheck inputs) and `goal` (the GPA goal).
+- A new optional field must be left `undefined` when it's empty, in `clean()` and wherever it's set. Otherwise every older synced item gets a different hash after an update and looks like a local edit.
 - Dates are local `YYYY-MM-DD` strings, never `toISOString()`.
 - A monthly bill is one record with per-month `paid` and `amounts`. A weekly block is one record with `skip` dates and an `until` date.
-- Sync stores one document per list item, `<list>.<id>`, plus one `settings` document, in a collection private to the user: `data/users/<id>` on claude.ai, `users/<uid>/planner` in Firestore. `state.base` holds a hash of what was last in step, so `merge()` can tell local edits, remote edits and deletions apart. If you add a new single value, add it to both `localDocs()` and the `settings` branch of `take()`.
+- Sync stores one document per list item, `<list>.<id>`, plus one `settings` document, in a collection private to the user: `data/users/<id>` on claude.ai, `users/<uid>/planner` in Firestore. `state.base` holds a hash of what was last in step, so `merge()` can tell local edits, remote edits and deletions apart. If you add a new single value, add it to `settingsOf()`.
+
+## Classes, exams and the study plan
+
+- A class is an item in `courses`, with optional `prof`, `email`, `office`, `link`, `notes` and `aka`. The email is shown as text because the page only links to `https://` addresses.
+- Assignments belong to a class by name (`classOf()`), matched against the class's `name` or its `aka`, which is the name Canvas uses. Show `className(a)` rather than `a.course`. `renamed()` carries a new class name over to its assignments and class times.
+- Class times are blocks with `kind: 'class'`, the class's id in `course`, and a `room`. There is one weekly block for each day the class meets. `meetings()` groups days that share a time, room and end date, and `classTimeForm()` edits the group. Classes are left off the month calendar's dots because they would mark nearly every day.
+- An exam is an assignment with `exam: true`, and optional `room` and `study` (hours wanted). It has no checkbox: `examOver()` is true once its start time passes. Use `isOpen(a)` rather than `!a.done`. A Canvas import never changes an exam's name, date or time.
+- `suggestStudy()` picks the sessions and `planForm()` previews them. Sessions go between 8 AM and 10 PM, 15 minutes clear of anything else, at most 4 hours a day, and not on exam day unless it's the only day left. They're ordinary study blocks whose `for` is the exam's id.
+- Deleting a class removes its class times, and deleting an exam removes its study sessions still ahead (`dropWith()`). Ending a semester ends its class times that day. Reopening a semester brings back class details but not class times.
 
 ## Semesters and what-if grades
 
@@ -50,6 +61,7 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - `prior.gpa` is kept to six decimals after a semester ends, and shown to two. Rounding it sooner makes the displayed GPA drift.
 - Each record holds `prior` from `before` and `after`. Only the latest semester can be reopened, and only while `prior` still equals its `after`. Deleting a record doesn't change the cumulative GPA.
 - A what-if grade is `whatIf` on the class. It stays `undefined` when unset, so it isn't in the synced document or its hash. `whatIfOn` is in memory only. Overview always shows real grades.
+- The GPA goal (`goalText()`) works out the average needed over the credits left. With no credit total it aims for the end of this semester, using classes without a grade. It follows what-if grades when they're on.
 
 ## Phone app
 
@@ -77,6 +89,7 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - Federal income tax follows the IRS 2027 percentage method (Publication 15-T, Worksheet 1A). It assumes a Form W-4 from 2020 or later, with Step 2 unchecked and nothing in Steps 3 or 4. The yearly deduction is $12,900 for married filing jointly and $8,600 otherwise. The `FED` tables are copied from the 2027 Publication 15-T.
 - Social Security is 6.2% up to the 2027 wage base of $192,300. Medicare is 1.45%, plus 0.9% on pay over $200,000 a year.
 - Indiana is 2.90% for 2027, after a $1,000 personal exemption, and the county rate the user enters is applied to the same base. Ohio is 2.75% on yearly income over $26,050, which is an approximation of Ohio's withholding tables. For any other state, the user enters a flat rate.
+- `payPeriod()` counts weekly and two-week periods from `pay.start`, the first day of any pay period. Without it, two-week hours aren't filled in, because there's no way to tell which two weeks are meant. Overtime is hours over 40 in each 7 days of the pay period.
 - **Update these figures every January.** They are near the top of the paycheck section.
 - These were checked against hand-worked cases. For example, $15 an hour for 30 hours every 2 weeks, single, in Indiana with a 1.77% county rate, nets $396.36.
 

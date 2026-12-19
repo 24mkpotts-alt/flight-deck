@@ -33,6 +33,7 @@
     --ink: #0B2E42;    --muted: #4A6B7C;     --cap: #F7FCFE;
     --danger: #C42B1C;
     --home: #005A87; --school: #00779C; --shift: #6448BE; --study: #08785C; --bills: #A15800;
+    --class: var(--school); --exam: var(--school); /* told apart by shape: a bar and a ringed dot */
     --on: #FFFFFF;
     --frame: #B5D6E4; --hud: #00779C; --glow: rgb(0 130 180 / .42); --sheen: rgb(0 160 215 / .06); --haze: rgb(120 212 250 / .5); --grid: rgb(0 110 155 / .06); --radar: rgb(0 150 205 / .16);
     --tint: 9%; --tint-alert: 10%;
@@ -127,8 +128,12 @@
   /* Calendar and route marks: round = assignment, diamond = bill, bar = shift or study. */
   .mk { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--k); }
   .mk.bills { border-radius: 1px; transform: rotate(45deg) scale(.88); }
-  .mk.shift, .mk.study { width: 12px; height: 4px; border-radius: 2px; }
+  .mk.shift, .mk.study, .mk.class { width: 12px; height: 4px; border-radius: 2px; }
   .mk.done { background: none; box-shadow: inset 0 0 0 1.5px var(--k); }
+  .day { cursor: pointer; }
+  .day:has(:checked) { background: var(--c); border-color: var(--c); color: var(--on); font-weight: 700; }
+  .day:has(:focus-visible) { outline: 3px solid var(--c); outline-offset: 2px; }
+  .mk.exam { width: 5px; height: 5px; margin: 3px; box-shadow: 0 0 0 1.5px var(--screen), 0 0 0 3px var(--k); }
   .track { position: relative; height: 22px; border-radius: 4px; background: var(--well); }
   .track i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
   .track b { position: absolute; top: 4px; bottom: 4px; border-radius: 3px; min-width: 4px; }
@@ -356,6 +361,8 @@
           <div id="flight" class="mt-3 lg:mt-0"></div>
           <p class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
             <span class="flex items-center gap-2"><i class="mk" style="--k:var(--school)"></i>Assignment</span>
+            <span class="flex items-center gap-2"><i class="mk exam" style="--k:var(--exam)"></i>Exam</span>
+            <span class="flex items-center gap-2"><i class="mk class" style="--k:var(--class)"></i>Class</span>
             <span class="flex items-center gap-2"><i class="mk bills" style="--k:var(--bills)"></i>Bill</span>
             <span class="flex items-center gap-2"><i class="mk shift" style="--k:var(--shift)"></i>Work shift</span>
             <span class="flex items-center gap-2"><i class="mk study" style="--k:var(--study)"></i>Study time</span>
@@ -385,8 +392,21 @@
 
     <!-- SCHOOL -->
     <section id="v-school" aria-labelledby="h-school" hidden>
-      <h1 id="h-school" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink lg:pt-0 lg:text-3xl">School</h1>
-      <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-4">
+      <button id="class-back" class="ml-1.5 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-panel-ink hover:underline" data-act="close-class" hidden><svg class="ico size-5"><use href="#i-left"/></svg>All classes</button>
+      <h1 id="h-school" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink [overflow-wrap:anywhere] lg:pt-0 lg:text-3xl">School</h1>
+      <div id="class-page" class="grid items-start gap-3 lg:grid-cols-2 lg:gap-4" hidden></div>
+      <div id="school-main" class="grid items-start gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-4">
+        <div class="min-w-0 space-y-3 lg:space-y-4">
+        <div class="du">
+          <div class="flex items-center justify-between gap-3"><h2 class="title">Classes</h2>
+            <button class="btn-line" data-act="add-class"><svg class="ico size-5"><use href="#i-plus"/></svg>Add class</button></div>
+          <div id="class-list" class="mt-1"></div>
+        </div>
+        <div class="du">
+          <div class="flex items-center justify-between gap-3"><h2 class="title">Exams</h2>
+            <button class="btn-line" data-act="add-exam"><svg class="ico size-5"><use href="#i-plus"/></svg>Add exam</button></div>
+          <div id="exam-list" class="mt-1"></div>
+        </div>
         <div class="du">
           <h2 class="title">Assignments</h2>
           <div class="mt-1 flex flex-wrap gap-2">
@@ -394,6 +414,7 @@
             <button class="btn-line" data-act="canvas">Import from Canvas</button>
           </div>
           <div id="school-list" class="mt-3"></div>
+        </div>
         </div>
         <div class="du" id="gpa-card">
           <div class="flex items-center justify-between gap-3">
@@ -426,6 +447,15 @@
               <p id="cum-note" class="mt-2 text-sm text-muted" aria-live="polite"></p>
             </div>
             <p class="mt-3 text-sm text-muted">Use the GPA hours on your transcript. Pass/fail and transfer credits usually don’t count toward them.</p>
+            <div class="mt-5 border-t border-line pt-4">
+              <h3 class="title">GPA goal</h3>
+              <div id="goal" class="mt-1 grid grid-cols-2 items-end gap-3">
+                <label><span class="mb-1 block text-sm text-muted">Cumulative GPA you want</span><input id="goal-gpa" data-goal="gpa" class="field" type="number" min="0" max="4" step="0.01" inputmode="decimal"></label>
+                <label><span class="mb-1 block text-sm text-muted">Total GPA credits by then</span><input id="goal-credits" data-goal="credits" class="field" type="number" min="0" max="999" step="0.5" inputmode="decimal"></label>
+              </div>
+              <p id="goal-note" class="mt-3" aria-live="polite"></p>
+              <p class="mt-2 text-sm text-muted">For graduation, enter the credits your degree takes. Leave it blank to aim for the end of this semester.</p>
+            </div>
             <div id="semesters"></div>
           </div>
         </div>
@@ -444,7 +474,8 @@
               <button class="icon-btn" data-act="week-next" aria-label="Next week"><svg class="ico size-5"><use href="#i-right"/></svg></button>
               <button id="week-now" class="quiet px-2" data-act="week-now">This week</button>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
+              <button class="btn-solid tone" style="--k:var(--school);--c:var(--school)" data-act="add-class-time"><svg class="ico size-5"><use href="#i-plus"/></svg>Class</button>
               <button class="btn-solid tone" style="--k:var(--shift)" data-act="add-shift"><svg class="ico size-5"><use href="#i-plus"/></svg>Shift</button>
               <button class="btn bg-study text-on hover:opacity-90 tone" style="--k:var(--study)" data-act="add-study"><svg class="ico size-5"><use href="#i-plus"/></svg>Study time</button>
             </div>
@@ -460,7 +491,7 @@
                 <select id="rem-days" class="field"><option value="">No reminder</option><option value="0">Same day</option><option value="1">1 day before</option><option value="2">2 days before</option><option value="3">3 days before</option><option value="7">1 week before</option></select></label>
               <label class="min-w-32 flex-1"><span class="mb-1 block text-sm text-muted">At</span><input id="rem-time" type="time" class="field" required></label>
             </div>
-            <p class="text-sm text-muted">Shifts and study time each have their own reminder, set when you add them.</p>
+            <p class="text-sm text-muted">Classes, shifts and study time each have their own reminder, set when you add them.</p>
             <div class="border-t border-line pt-4"><p class="font-bold">On your phone</p>
               <p class="mt-1 text-sm text-muted">Send your schedule to your calendar app and it will remind you, even with this page closed.</p>
               <button class="btn-solid tone mt-3 w-full" style="--k:var(--shift)" data-act="ics-form">Add to my calendar</button></div>
@@ -542,6 +573,8 @@
                 <label><span class="mb-1 block text-sm text-muted">Pay schedule</span><select id="pay-freq" data-pay="freq" class="field"><option value="weekly">Weekly</option><option value="biweekly">Every 2 weeks</option><option value="semimonthly">Twice a month</option><option value="monthly">Monthly</option></select></label>
                 <label><span class="mb-1 block text-sm text-muted">Hours per paycheck</span><input id="pay-hours" data-pay="hours" class="field" type="number" min="0" max="400" step="0.25" inputmode="decimal"></label>
                 <label><span class="mb-1 block text-sm text-muted">Overtime hours (1.5×)</span><input id="pay-ot" data-pay="ot" class="field" type="number" min="0" max="400" step="0.25" inputmode="decimal"></label>
+                <label class="col-span-2" data-for="f-weekly f-biweekly"><span class="mb-1 block text-sm text-muted">First day of any pay period</span><input id="pay-start" data-pay="start" class="field" type="date" max="2099-12-31">
+                  <span id="pay-period" class="mt-1 block text-sm text-muted"></span></label>
                 <div class="col-span-2"><button class="quiet text-[var(--shift)]" data-act="pay-fill">Use hours from my scheduled shifts</button>
                   <p id="pay-note" class="text-sm text-muted" hidden></p></div>
               </div>
@@ -668,6 +701,7 @@ function when(s) {
    ============================================================ */
 const GRADES = { 'A+': 4, 'A': 4, 'A-': 3.7, 'B+': 3.3, 'B': 3, 'B-': 2.7, 'C+': 2.3, 'C': 2, 'C-': 1.7, 'D+': 1.3, 'D': 1, 'D-': 0.7, 'F': 0 };
 const canParse = (u) => { try { new URL(u); return true; } catch (e) { return false; } };
+const isLink = (u) => typeof u === 'string' && /^https:\/\/[^\s/]+/.test(u) && canParse(u);
 const VIEWS = ['home', 'school', 'schedule', 'focus', 'bills', 'settings'];
 /* Belongs to this device or this sign-in, so it stays out of backups and sync. */
 const DEVICE = ['view', 'timer', 'base', 'account', 'signedIn', 'askSignIn', 'guest', 'motion', 'startup'];
@@ -675,7 +709,9 @@ const keepDevice = (to, from) => { for (const k of DEVICE) to[k] = from[k]; retu
 const PRIORITY = { high: 0, medium: 1, low: 2 };
 const LENGTH = { focus: 25 * 60, break: 5 * 60 };
 
-/* Rebuilds the data from anything (old saves, an imported file), dropping whatever isn't valid. */
+/* Rebuilds the data from anything (old saves, an imported file), dropping whatever isn't valid.
+   Fields added after the first version are left undefined when they're empty. An item that doesn't
+   use them then matches its older synced copy, so an update to this page doesn't look like an edit. */
 function clean(raw) {
   raw = raw && typeof raw === 'object' ? raw : {};
   const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
@@ -686,6 +722,8 @@ function clean(raw) {
   const rem = raw.remind && typeof raw.remind === 'object' ? raw.remind : { days: 1 };
   const amount = (v, max) => { const s = text(v, 14); return s === '' || (Number.isFinite(+s) && +s >= 0 && +s <= max) ? s : ''; };
   const pr = raw.prior && typeof raw.prior === 'object' ? raw.prior : {}, py = raw.pay && typeof raw.pay === 'object' ? raw.pay : {};
+  const go = raw.goal && typeof raw.goal === 'object' ? raw.goal : {}, goal = { gpa: amount(go.gpa, 4), credits: amount(go.credits, 999) };
+  const details = (c) => ({ prof: text(c.prof, 80) || undefined, email: text(c.email, 120) || undefined, office: text(c.office, 160) || undefined, link: isLink(c.link) ? c.link : undefined, aka: text(c.aka, 80) || undefined, notes: text(c.notes, 2000) || undefined });
   const gpaPair = (v) => ({ gpa: amount(v && v.gpa, 4.33), credits: amount(v && v.credits, 999) });
   const seen = new Set();
   const id = (v) => { let i = typeof v === 'string' && /^[\w-]{1,40}$/.test(v) && !seen.has(v) ? v : uid(); seen.add(i); return i; };
@@ -703,21 +741,23 @@ function clean(raw) {
     guest: raw.guest === true,         /* chose to use the planner without an account */
     motion: raw.motion !== false, startup: raw.startup !== false,
     assignments: list(raw.assignments).filter((a) => text(a.title) && isDate(a.due))
-      .map((a) => ({ id: id(a.id), title: text(a.title), course: text(a.course, 80), due: a.due, time: isTime(a.time) ? a.time : null, done: a.done === true, canvasId: text(a.canvasId) || null, link: typeof a.link === 'string' && /^https:\/\/[^\s/]+/.test(a.link) && canParse(a.link) ? a.link : null })),
+      .map((a) => ({ id: id(a.id), title: text(a.title), course: text(a.course, 80), due: a.due, time: isTime(a.time) ? a.time : null, done: a.done === true,
+        exam: a.exam === true || undefined, room: text(a.room, 60) || undefined, study: +a.study > 0 && +a.study <= 200 ? +a.study : undefined, canvasId: text(a.canvasId) || null, link: isLink(a.link) ? a.link : null })),
     blocks: list(raw.blocks).filter((b) => text(b.title) && isDate(b.date) && isTime(b.start) && isTime(b.end) && b.start !== b.end)
-      .map((b) => ({ id: id(b.id), kind: b.kind === 'study' ? 'study' : 'shift', title: text(b.title, 120), date: b.date, start: b.start, end: b.end, weekly: b.weekly === true, until: isDate(b.until) ? b.until : null,
+      .map((b) => ({ id: id(b.id), kind: ['study', 'class'].includes(b.kind) ? b.kind : 'shift', course: text(b.course, 40) || undefined, room: text(b.room, 60) || undefined, title: text(b.title, 120), date: b.date, start: b.start, end: b.end, weekly: b.weekly === true, until: isDate(b.until) ? b.until : null,
         skip: Array.isArray(b.skip) ? b.skip.filter(isDate) : [], remind: [0, 10, 30, 60, 120].includes(b.remind) ? b.remind : null, for: text(b.for, 40) || null })),
     remind: { days: [0, 1, 2, 3, 7].includes(rem.days) ? rem.days : null, time: isTime(rem.time) ? rem.time : '18:00' },
     prior: { gpa: amount(pr.gpa, 4.33), credits: amount(pr.credits, 999) },
+    goal: goal.gpa || goal.credits ? goal : undefined,
     pay: { mode: py.mode === 'salary' ? 'salary' : 'hourly', rate: amount(py.rate, 10000), hours: amount(py.hours, 400), ot: amount(py.ot, 400), salary: amount(py.salary, 1e8),
       freq: ['weekly', 'biweekly', 'semimonthly', 'monthly'].includes(py.freq) ? py.freq : 'biweekly', status: ['single', 'mfj', 'hoh'].includes(py.status) ? py.status : 'single',
-      st: ['IN', 'OH', 'none', 'other'].includes(py.st) ? py.st : 'IN', stRate: amount(py.stRate, 20), local: amount(py.local, 10), pretax: amount(py.pretax, 1e6) },
+      st: ['IN', 'OH', 'none', 'other'].includes(py.st) ? py.st : 'IN', stRate: amount(py.stRate, 20), local: amount(py.local, 10), pretax: amount(py.pretax, 1e6), start: isDate(py.start) ? py.start : undefined },
     courses: list(raw.courses)
       .map((c) => ({ id: id(c.id), name: text(c.name, 80), credits: text(c.credits, 6), grade: c.grade in GRADES || c.grade === 'P' ? c.grade : '',
-        whatIf: Object.hasOwn(GRADES, c.whatIf) || c.whatIf === 'P' ? c.whatIf : undefined })), /* left out when unset, so older synced copies still match */
+        whatIf: Object.hasOwn(GRADES, c.whatIf) || c.whatIf === 'P' ? c.whatIf : undefined, ...details(c) })),
     semesters: list(raw.semesters).filter((x) => text(x.name) && isDate(x.ended))
       .map((x) => ({ id: id(x.id), name: text(x.name, 80), ended: x.ended, gpa: Number.isFinite(x.gpa) && x.gpa >= 0 && x.gpa <= 4.33 ? x.gpa : null, credits: Number.isFinite(x.credits) && x.credits >= 0 ? x.credits : 0,
-        courses: list(x.courses).map((c) => ({ name: text(c.name, 80), credits: text(c.credits, 6), grade: Object.hasOwn(GRADES, c.grade) || c.grade === 'P' ? c.grade : '' })),
+        courses: list(x.courses).map((c) => ({ name: text(c.name, 80), credits: text(c.credits, 6), grade: Object.hasOwn(GRADES, c.grade) || c.grade === 'P' ? c.grade : '', cid: text(c.cid, 40) || undefined, ...details(c) })),
         before: gpaPair(x.before), after: gpaPair(x.after) })),
     tasks: list(raw.tasks).filter((k) => text(k.text))
       .map((k) => ({ id: id(k.id), text: text(k.text), priority: k.priority in PRIORITY ? k.priority : 'medium', daily: k.daily === true, doneOn: isDate(k.doneOn) ? k.doneOn : null })),
@@ -799,13 +839,14 @@ function hash(v) {
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (b >>> 0).toString(36) + (a >>> 0).toString(36);
 }
+const settingsOf = ({ remind, prior, pay, goal }) => ({ remind, prior, pay, goal });
 function localDocs() {
-  const docs = new Map([['settings', { remind: state.remind, prior: state.prior, pay: state.pay }]]);
+  const docs = new Map([['settings', settingsOf(state)]]);
   for (const l of LISTS) for (const x of state[l]) docs.set(`${l}.${x.id}`, x);
   return docs;
 }
 
-const blankSettings = () => { const { remind, prior, pay } = clean(null); return hash({ remind, prior, pay }); };
+const blankSettings = () => hash(settingsOf(clean(null)));
 
 /* Brings in what changed elsewhere. Anything changed only here is left for push(). */
 function merge(snap) {
@@ -827,8 +868,8 @@ function take(id, data) {
   if (id === 'settings') {
     if (!data) return false;
     const c = clean(data);
-    state.remind = c.remind; state.prior = c.prior; state.pay = c.pay;
-    state.base[id] = hash({ remind: state.remind, prior: state.prior, pay: state.pay });
+    Object.assign(state, settingsOf(c));
+    state.base[id] = hash(settingsOf(state));
     return true;
   }
   const [list, itemId] = id.split('.');
@@ -1092,7 +1133,7 @@ const todaysTasks = () => state.tasks.filter((k) => k.daily || !k.doneOn || k.do
   .sort((a, b) => taskDone(a) - taskDone(b) || PRIORITY[a.priority] - PRIORITY[b.priority]);
 
 /* ============================================================
-   Schedule. Shifts and study time are "blocks". A weekly block is
+   Schedule. Classes, shifts and study time are "blocks". A weekly block is
    one record that repeats; skipped days are listed on it.
    ============================================================ */
 const at = (day, time) => { const d = toDate(day), [h, m] = time.split(':').map(Number); d.setHours(h, m, 0, 0); return d.getTime(); };
@@ -1100,6 +1141,7 @@ const dueAt = (a) => at(a.due, a.time || '23:59');
 const clockTime = (time) => new Date(at('2026-01-01', time)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const hours = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return [h && `${h} h`, (m % 60 || !h) && `${m % 60} min`].filter(Boolean).join(' '); };
 const weekStart = (day) => addDays(day, -toDate(day).getDay());
+const dayGap = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5);
 
 const blockOn = (b, day) => (b.weekly
   ? day >= b.date && (!b.until || day <= b.until) && toDate(day).getDay() === toDate(b.date).getDay() && !b.skip.includes(day)
@@ -1112,8 +1154,13 @@ function blocksFrom(first, days, list) {
   for (let i = 0; i < days; i++) out.push(...blocksOn(addDays(first, i), list));
   return out;
 }
-/* A study block that runs into a shift. */
-const clashes = (o) => o.b.kind === 'study' && blocksFrom(addDays(o.day, -1), 3).some((s) => s.b.kind === 'shift' && s.from < o.to && o.from < s.to);
+/* What a block runs into. A shift over a class is said on the shift, since that's the one you can move. */
+function clash(o) {
+  const exam = state.assignments.find((a) => a.exam && a.time && dueAt(a) >= o.from && dueAt(a) < o.to);
+  if (exam && o.b.kind !== 'class') return exam.title;
+  const hit = blocksFrom(addDays(o.day, -1), 3).find((s) => s.b.id !== o.b.id && s.from < o.to && o.from < s.to && (o.b.kind === 'study' ? s.b.kind !== 'study' : s.b.kind === 'class'));
+  return hit ? (hit.b.kind === 'shift' ? 'a work shift' : hit.b.title) : null;
+}
 const nextStudyFor = (a) => {
   const mine = state.blocks.filter((b) => b.for === a.id);
   return mine.length ? blocksFrom(today(), 60, mine).find((o) => o.to > Date.now()) : null;
@@ -1121,11 +1168,12 @@ const nextStudyFor = (a) => {
 const blockTimes = (o) => `${clockTime(o.b.start)} to ${clockTime(o.b.end)}${o.b.end <= o.b.start ? ' next day' : ''}`;
 
 function blockRow(o, showDay) {
+  const over = clash(o);
   return `<li class="row">
     <i class="mk ${o.b.kind}" style="--k:var(--${o.b.kind})"></i>
     <div class="min-w-0 flex-1 [overflow-wrap:anywhere]"><span class="font-bold">${esc(o.b.title)}</span>
-      <span class="nums block text-sm text-muted">${showDay ? when(o.day) + ', ' : ''}${blockTimes(o)}</span>
-      ${clashes(o) ? '<span class="block text-sm font-bold text-bills">Overlaps a work shift</span>' : ''}</div>
+      <span class="nums block text-sm text-muted">${showDay ? when(o.day) + ', ' : ''}${blockTimes(o)}${o.b.room ? ', ' + esc(o.b.room) : ''}</span>
+      ${over ? `<span class="block text-sm font-bold text-bills">Overlaps ${esc(over)}</span>` : ''}</div>
     <button class="icon-btn -mr-3" data-act="edit-block" data-id="${o.b.id}" data-day="${o.day}" aria-label="Edit ${esc(o.b.title)}">${icon('edit')}</button>
   </li>`;
 }
@@ -1137,7 +1185,7 @@ function renderSchedule() {
   $('#week-now').hidden = week === weekStart(t);
   const all = blocksFrom(week, 7);
   const total = (kind) => all.filter((o) => o.b.kind === kind).reduce((ms, o) => ms + o.to - o.from, 0);
-  $('#week-total').textContent = all.length ? `${hours(total('shift'))} of work and ${hours(total('study'))} of study this week.` : 'Nothing scheduled this week. Add your work shifts first, then plan study time around them.';
+  $('#week-total').textContent = all.length ? `${total('class') ? `${hours(total('class'))} of class, ` : ''}${hours(total('shift'))} of work and ${hours(total('study'))} of study this week.` : 'Nothing scheduled this week. Add your classes and work shifts first, then plan study time around them.';
 
   /* Each day is a strip from 6 AM to midnight; it starts earlier if something does. */
   const early = blocksFrom(addDays(week, -1), 8).some((o) => [o.from, o.to].some((x) => { const h = new Date(x).getHours(); return h < 6 && !(x === o.to && new Date(x).getHours() + new Date(x).getMinutes() === 0); }));
@@ -1152,11 +1200,12 @@ function renderSchedule() {
       const a = Math.max(h0, (Math.max(o.from, zero) - zero) / 36e5), b = Math.min(24, (Math.min(o.to, next) - zero) / 36e5);
       return b > a ? `<b style="left:${left(a)}%;width:${left(b) - left(a)}%;background:var(--${o.b.kind})${o.b.kind === 'study' ? ';z-index:1' : ''}"></b>` : '';
     }).join('');
-    const due = state.assignments.filter((x) => !x.done && x.due === day);
+    const due = state.assignments.filter((x) => !x.done && !x.exam && x.due === day), exams = state.assignments.filter((x) => x.exam && x.due === day);
     const now = day === t ? (Date.now() - zero) / 36e5 : -1;
     html += `<div class="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3 border-t border-line py-2.5">
       <div class="text-sm leading-tight ${day === t ? 'font-bold' : 'text-muted'}">${fmt(day, { weekday: 'short' })}<span class="nums block">${+day.slice(8)}</span></div>
       <div class="min-w-0"><div class="track" aria-hidden="true">${marks.slice(1).map((h) => `<i style="left:${left(h)}%"></i>`).join('')}${bars}${now >= h0 ? `<i class="now" style="left:${left(now)}%"></i>` : ''}</div>
+        ${exams.map((x) => `<p class="mt-2 flex items-start gap-2 text-sm font-bold [overflow-wrap:anywhere]"><i class="mk exam mt-2" style="--k:var(--exam)"></i><span>Exam: ${esc(x.title)}${x.time ? ', ' + clockTime(x.time) : ''}${x.room ? ', ' + esc(x.room) : ''}</span></p>`).join('')}
         ${due.length ? `<p class="mt-2 flex items-start gap-2 text-sm [overflow-wrap:anywhere]"><i class="mk mt-1.5" style="--k:var(--school)"></i><span>Due: ${due.map((x) => esc(x.title)).join(', ')}</span></p>` : ''}
         ${mine.length ? `<ul class="[&>li:last-child]:border-0">${mine.map((o) => blockRow(o)).join('')}</ul>` : ''}</div></div>`;
   }
@@ -1170,25 +1219,27 @@ function renderSchedule() {
 
 const LEADS = [['', 'No reminder'], ['0', 'When it starts'], ['10', '10 minutes before'], ['30', '30 minutes before'], ['60', '1 hour before'], ['120', '2 hours before']];
 function blockForm(kind, b, day, forId) {
-  const study = kind === 'study', open = state.assignments.filter((a) => !a.done || (b && a.id === b.for)).sort((x, y) => x.due.localeCompare(y.due));
+  const study = kind === 'study', cls = kind === 'class', open = state.assignments.filter((a) => isOpen(a) || (b && a.id === b.for)).sort((x, y) => x.due.localeCompare(y.due));
   const target = forId && find('assignments', forId);
   const last = !b && !study && [...state.blocks].reverse().find((x) => x.kind === 'shift'); /* new shifts copy your last one */
   const v = b || { title: target ? target.title : last ? last.title : '', start: last ? last.start : study ? '18:00' : '09:00', end: last ? last.end : study ? '19:00' : '17:00', weekly: false, remind: study ? 10 : 60, for: forId || '' };
-  openDialog(b ? (study ? 'Edit study time' : 'Edit shift') : study ? 'Plan study time' : 'Add shift', `<form class="space-y-4">
-    ${field(study ? 'What you’ll study' : 'Job', `<input class="field" name="title" required maxlength="120" autocomplete="off" value="${esc(v.title)}">`)}
-    ${study && open.length ? field('For an assignment', `<select class="field" name="for"><option value="">None</option>${open.map((a) => `<option value="${a.id}" ${a.id === v.for ? 'selected' : ''}>${esc(a.title)}</option>`).join('')}</select>`) : ''}
+  openDialog(b ? (cls ? b.title : study ? 'Edit study time' : 'Edit shift') : study ? 'Plan study time' : 'Add shift', `<form class="space-y-4">
+    ${cls ? `<input type="hidden" name="title" value="${esc(v.title)}">${field('Room', `<input class="field" name="room" maxlength="60" autocomplete="off" value="${esc(v.room || '')}">`)}`
+      : field(study ? 'What you’ll study' : 'Job', `<input class="field" name="title" required maxlength="120" autocomplete="off" value="${esc(v.title)}">`)}
+    ${study && open.length ? field('For an assignment or exam', `<select class="field" name="for"><option value="">None</option>${open.map((a) => `<option value="${a.id}" ${a.id === v.for ? 'selected' : ''}>${esc(a.title)}</option>`).join('')}</select>`) : ''}
     ${field('Date', `<input class="field" type="date" name="date" required max="2099-12-31" value="${day || today()}">`)}
     <div class="grid grid-cols-2 gap-3">${field('Starts', `<input class="field" type="time" name="start" required value="${v.start}">`)}${field('Ends', `<input class="field" type="time" name="end" required value="${v.end}">`)}</div>
     ${field('Remind me', `<select class="field" name="remind">${LEADS.map(([n, txt]) => `<option value="${n}" ${n === String(v.remind ?? '') ? 'selected' : ''}>${txt}</option>`).join('')}</select>`)}
     <label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="check" name="weekly" ${v.weekly ? 'checked' : ''}>Repeats every week</label>
-    ${b && b.weekly ? '<p class="text-sm text-muted">Changes apply from this day on. Earlier weeks stay as they were.</p>' : ''}
+    ${b && b.weekly ? `<p class="text-sm text-muted">Changes apply ${cls ? `to ${fmt(day, { weekday: 'long' })}s ` : ''}from this day on. Earlier weeks stay as they were.</p>` : ''}
+    ${cls && find('courses', b.course) ? `<button type="button" class="quiet" data-act="open-class" data-id="${b.course}">Open class page</button>` : ''}
     <p id="dlg-error" role="alert" class="text-danger" hidden></p>
-    ${b && b.weekly ? `<div class="flex flex-col gap-2"><button class="btn-solid">Save</button><button type="button" class="btn-line text-danger" data-act="block-skip">Delete this day only</button><button type="button" class="btn-line text-danger" data-act="dlg-delete">Delete this day and later</button></div>`
+    ${b && b.weekly ? `<div class="flex flex-col gap-2"><button class="btn-solid">Save</button><button type="button" class="btn-line text-danger" data-act="block-skip">${cls ? 'No class this day' : 'Delete this day only'}</button><button type="button" class="btn-line text-danger" data-act="dlg-delete">Delete this day and later</button></div>`
       : actions(b ? 'Save' : study ? 'Add study time' : 'Add shift', b && 'dlg-delete')}</form>`,
   (f) => {
     if (!f.title.trim()) return false;
     if (f.start === f.end) { const e = $('#dlg-error'); e.textContent = 'The start and end are the same time. Change one of them.'; e.hidden = false; return false; }
-    const next = { kind, title: f.title.trim(), date: f.date, start: f.start, end: f.end, weekly: !!f.weekly, until: b ? b.until : null, skip: b ? [...b.skip] : [], remind: f.remind === '' ? null : +f.remind, for: f.for || null };
+    const next = { kind, title: f.title.trim(), date: f.date, start: f.start, end: f.end, weekly: !!f.weekly, until: b ? b.until : null, skip: b ? [...b.skip] : [], remind: f.remind === '' ? null : +f.remind, for: f.for || null, course: b ? b.course : undefined, room: (f.room || '').trim() || undefined };
     if (next.until && next.until < next.date) next.until = null;
     if (b && b.weekly && day > b.date) { b.until = addDays(day, -1); state.blocks.push({ id: uid(), ...next }); }
     else if (b) Object.assign(b, next);
@@ -1202,6 +1253,278 @@ function blockForm(kind, b, day, forId) {
     b.until = addDays(day, -1); commit();
     toast(`Deleted ${b.title} from ${fmt(day, { month: 'short', day: 'numeric' })} on.`, { label: 'Undo', run: () => { b.until = before; commit(); } });
   };
+}
+
+/* ============================================================
+   Classes. A class is one of the courses in the GPA list. Its
+   meeting times are weekly blocks, one for each day it meets.
+   Assignments belong to it by name, or by the name Canvas uses.
+   ============================================================ */
+const same = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+const classNamed = (name) => state.courses.find((c) => same(c.name, name)) || state.courses.find((c) => same(c.aka, name));
+const classOf = (a) => classNamed(a.course);
+const className = (a) => classOf(a)?.name || a.course;
+const titleOf = (c) => c.name.trim() || 'Unnamed class';
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0], dayName = (d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d];
+const classBlocks = (c) => state.blocks.filter((b) => b.kind === 'class' && b.course === c.id);
+const nextClass = (c) => blocksFrom(today(), 60, classBlocks(c)).find((o) => o.to > Date.now());
+
+/* Days that share a time and room are shown, and edited, as one line. */
+function meetings(c) {
+  const groups = new Map();
+  for (const b of classBlocks(c)) {
+    const end = b.weekly ? b.until : b.date;
+    if (end && end < today()) continue;
+    const key = JSON.stringify([b.weekly || b.date, b.start, b.end, b.room, b.until, b.remind]);
+    groups.set(key, [...(groups.get(key) || []), b]);
+  }
+  const order = (b) => WEEKDAYS.indexOf(toDate(b.date).getDay());
+  return [...groups.values()].map((g) => g.sort((x, y) => order(x) - order(y))).sort((x, y) => order(x[0]) - order(y[0]) || x[0].start.localeCompare(y[0].start));
+}
+
+function classTimeForm(c, group, date) {
+  const mine = state.blocks.filter((b) => b.kind === 'class' && b.weekly), last = group ? group[0] : mine[mine.length - 1];
+  const first = (list) => list.map((b) => b.date).sort()[0];
+  /* A new set starts from the dates of the last one, since a semester's classes share them. */
+  const v = { start: last ? last.start : '09:00', end: last ? last.end : '09:50', room: group ? last.room || '' : '', until: last ? last.until || '' : '', remind: last ? last.remind : null,
+    from: group ? first(group) : date || (last ? first(mine.filter((b) => b.until === last.until)) : today()) };
+  if (!group && v.until && v.until < today()) { v.until = ''; v.from = date || today(); }
+  const on = group ? group.map((b) => toDate(b.date).getDay()) : date ? [toDate(date).getDay()] : [];
+  openDialog(group ? 'Edit class times' : 'Add class times', `<form class="space-y-4">
+    ${c ? `<p class="font-bold [overflow-wrap:anywhere]">${esc(titleOf(c))}</p>` : `${field('Class', `<input class="field" name="name" required maxlength="80" list="class-names" autocomplete="off">`)}
+      <datalist id="class-names">${state.courses.filter((x) => x.name.trim()).map((x) => `<option value="${esc(x.name)}">`).join('')}</datalist>
+      <p class="text-sm text-muted">A new name also adds the class to your School tab.</p>`}
+    <fieldset><legend class="mb-1 font-bold">Days</legend><div class="grid grid-cols-7 gap-1">${WEEKDAYS.map((d) => `<label class="day grid min-h-11 place-items-center rounded-lg border border-muted text-sm"><input type="checkbox" class="sr-only" name="d${d}" ${on.includes(d) ? 'checked' : ''}>${dayName(d)}</label>`).join('')}</div></fieldset>
+    <div class="grid grid-cols-2 gap-3">${field('Starts', `<input class="field" type="time" name="start" required value="${v.start}">`)}${field('Ends', `<input class="field" type="time" name="end" required value="${v.end}">`)}</div>
+    ${field('Room', `<input class="field" name="room" maxlength="60" autocomplete="off" value="${esc(v.room)}">`)}
+    <div class="grid grid-cols-2 gap-3">${field('First day', `<input class="field" type="date" name="from" required max="2099-12-31" value="${v.from}">`)}${field('Last day', `<input class="field" type="date" name="until" max="2099-12-31" value="${v.until}">`)}</div>
+    <p class="text-sm text-muted">${group ? 'This changes the whole semester. To change it partway through, edit that day on the Schedule tab.' : 'If a lab meets at a different time, add it as a second set.'}</p>
+    ${field('Remind me', `<select class="field" name="remind">${LEADS.map(([n, txt]) => `<option value="${n}" ${n === String(v.remind ?? '') ? 'selected' : ''}>${txt}</option>`).join('')}</select>`)}
+    <p id="dlg-error" role="alert" class="text-danger" hidden></p>
+    ${actions(group ? 'Save' : 'Add class times', group && 'dlg-delete')}</form>`,
+  (f) => {
+    const fail = (msg) => { const e = $('#dlg-error'); e.textContent = msg; e.hidden = false; return false; };
+    const days = WEEKDAYS.filter((d) => f['d' + d]);
+    if (!c && !f.name.trim()) return false;
+    if (!days.length) return fail('Pick at least one day.');
+    if (f.end <= f.start) return fail('The class ends before it starts. Check the times.');
+    if (f.until && f.until < f.from) return fail('The last day is before the first day. Change one of them.');
+    const dates = days.map((d) => addDays(f.from, (d - toDate(f.from).getDay() + 7) % 7)).filter((d) => !f.until || d <= f.until).sort();
+    if (!dates.length) return fail('None of those days fall between the first and last day.');
+    let course = c || classNamed(f.name);
+    if (!course) { course = { id: uid(), name: f.name.trim(), credits: '3', grade: '' }; state.courses.push(course); }
+    const left = [...(group || [])];
+    for (const day of dates) {
+      const i = left.findIndex((b) => toDate(b.date).getDay() === toDate(day).getDay()), b = i < 0 ? { id: uid(), kind: 'class', skip: [], for: null } : left.splice(i, 1)[0];
+      Object.assign(b, { course: course.id, title: titleOf(course), room: f.room.trim() || undefined, date: day, start: f.start, end: f.end, weekly: true, until: f.until || null, remind: f.remind === '' ? null : +f.remind });
+      if (i < 0) state.blocks.push(b);
+    }
+    state.blocks = state.blocks.filter((b) => !left.includes(b));
+    if (!group && state.view === 'schedule') week = weekStart(dates[0] > today() ? dates[0] : today());
+  });
+  dlg.onDelete = () => dropWith('Deleted those class times.', null, (b) => group.includes(b));
+}
+
+/* Removes an item together with schedule blocks that only exist because of it. One Undo brings it all back. */
+function dropWith(msg, item, isIts) {
+  const blocks = state.blocks.filter(isIts), list = item && item.list, i = item ? state[list].findIndex((x) => x.id === item.id) : -1;
+  const gone = i < 0 ? null : state[list].splice(i, 1)[0];
+  state.blocks = state.blocks.filter((b) => !blocks.includes(b));
+  commit();
+  toast(msg, { label: 'Undo', run: () => { if (gone) state[list].splice(i, 0, gone); state.blocks.push(...blocks); commit(); } });
+}
+const deleteClass = (c) => dropWith(`Deleted ${c.name.trim() || 'the class'}.`, { list: 'courses', id: c.id }, (b) => b.kind === 'class' && b.course === c.id);
+
+/* A new name carries over to the class times and to assignments filed under the old one. */
+function renamed(c, old) {
+  for (const b of classBlocks(c)) b.title = titleOf(c);
+  if (!old || !c.name.trim() || same(old, c.name) || classNamed(old)) return;
+  for (const a of state.assignments) if (same(a.course, old)) {
+    if (a.canvasId && !c.aka) c.aka = a.course.slice(0, 80); /* the next Canvas import will use the old name again */
+    a.course = c.name.trim();
+  }
+}
+
+function classForm(c) {
+  const loose = [...new Set(state.assignments.map((a) => a.course).filter((n) => n && (!classNamed(n) || (c && same(c.aka, n)))))];
+  if (c && c.aka && !loose.some((n) => same(n, c.aka))) loose.push(c.aka);
+  const v = c || { name: '' }, input = (name, max, extra = '') => `<input class="field" name="${name}" maxlength="${max}" autocomplete="off" value="${esc(v[name] || '')}" ${extra}>`;
+  openDialog(c ? 'Edit class' : 'Add class', `<form class="space-y-4">
+    ${field('Class name', input('name', 80, 'required'))}
+    ${c ? '' : field('Credit hours', '<input class="field" type="number" name="credits" min="0" max="30" step="0.5" inputmode="decimal" value="3">')}
+    ${loose.length ? `${field('Name in Canvas', `<select class="field" name="aka"><option value="">Same as the class name</option>${loose.map((n) => `<option value="${esc(n)}" ${c && same(n, c.aka) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`)}<p class="text-sm text-muted">Pick this if your Canvas assignments use a different name, like a course code.</p>` : ''}
+    ${field('Professor', input('prof', 80))}
+    ${field('Email', input('email', 120, 'inputmode="email"'))}
+    ${field('Office hours', input('office', 160, 'placeholder="Tue 2 to 4 PM, room 210"'))}
+    ${field('Class website', input('link', 2000, 'inputmode="url" placeholder="https://"'))}
+    ${field('Notes', `<textarea class="field py-2" name="notes" rows="3" maxlength="2000">${esc(v.notes || '')}</textarea>`)}
+    <p id="dlg-error" role="alert" class="text-danger" hidden></p>
+    ${actions(c ? 'Save class' : 'Add class', c && 'dlg-delete')}</form>`,
+  (f) => {
+    if (!f.name.trim()) return false;
+    let link = f.link.trim();
+    if (link && !/^[a-z][a-z\d+.-]*:/i.test(link)) link = 'https://' + link;
+    if (link && (/\s/.test(link) || !isLink(link))) { const e = $('#dlg-error'); e.textContent = 'That website link won’t work. Copy the full address, starting with https://.'; e.hidden = false; return false; }
+    const next = { name: f.name.trim(), link: link || undefined, aka: f.aka || undefined };
+    for (const k of ['prof', 'email', 'office', 'notes']) next[k] = f[k].trim() || undefined;
+    if (c) { const old = c.name; Object.assign(c, next); renamed(c, old); }
+    else { const made = { id: uid(), credits: f.credits, grade: '', ...next }; state.courses.push(made); openClass = made.id; scrollTo(0, 0); }
+  });
+  dlg.onDelete = () => { openClass = null; deleteClass(c); };
+}
+
+/* Which class page is open on the School tab. Not saved. */
+let openClass = null;
+function showClass(id) {
+  if (dlg.open) dlg.close();
+  if (state.view !== 'school') return goTo('school', id);
+  openClass = id; renderSchool(); scrollTo(0, 0); enterSection();
+}
+
+const gradeOptions = (g, none = 'Grade') => ['', ...Object.keys(GRADES), 'P'].map((v) => `<option value="${v}" ${v === g ? 'selected' : ''}>${v === '' ? none : v === 'P' ? 'Pass' : v}</option>`).join('');
+const startsText = (o) => `${when(o.day)}, ${clockTime(o.b.start)}${o.b.room ? ', ' + esc(o.b.room) : ''}`;
+function renderClassList() {
+  $('#class-list').innerHTML = state.courses.length ? `<ul>${state.courses.map((c) => {
+    const o = nextClass(c), due = state.assignments.filter((a) => isOpen(a) && classOf(a) === c).sort((x, y) => dueAt(x) - dueAt(y))[0];
+    return `<li><button id="class-${c.id}" class="row w-full text-left hover:bg-well" data-act="open-class" data-id="${c.id}">
+      <span class="min-w-0 flex-1 [overflow-wrap:anywhere]"><span class="font-bold">${esc(titleOf(c))}</span>
+        ${o ? `<span class="nums block text-sm text-muted">Next class ${startsText(o).replace(/^(Today|Tomorrow)/, (s) => s.toLowerCase())}</span>` : ''}
+        ${due ? `<span class="block text-sm text-muted">${due.exam ? 'Exam' : 'Due'} ${whenLow(due.due)}: ${esc(due.title)}</span>` : ''}</span>
+      ${c.grade ? `<b class="shrink-0">${c.grade === 'P' ? 'Pass' : c.grade}</b>` : ''}${icon('right', 'size-5 shrink-0 text-muted')}</button></li>`;
+  }).join('')}</ul>` : '<p class="text-muted">Add your classes to keep each one’s times, professor, assignments and grade together.</p>';
+}
+
+function renderClassPage(c) {
+  const mine = state.assignments.filter((a) => classOf(a) === c).sort((a, b) => dueAt(a) - dueAt(b));
+  const exams = [...mine.filter((a) => a.exam && !examOver(a)), ...mine.filter(examOver).reverse()], work = mine.filter((a) => !a.exam), open = work.filter((a) => !a.done), done = work.filter((a) => a.done).reverse();
+  const times = meetings(c), o = nextClass(c), short = { month: 'short', day: 'numeric' }, wasOpen = $('#class-done') && $('#class-done').open;
+  const facts = [['Professor', c.prof], ['Email', c.email], ['Office hours', c.office], ['Notes', c.notes]].filter(([, v]) => v);
+  const loose = !work.length && state.assignments.some((a) => a.course && !classOf(a));
+  $('#class-page').innerHTML = `<div class="min-w-0 space-y-3 lg:space-y-4">
+    <div class="du"><div class="flex items-center justify-between gap-3"><h2 class="title">Class times</h2><button class="btn-line" data-act="add-meeting" data-id="${c.id}">${icon('plus')}Add</button></div>
+      ${o ? `<p class="nums">Next class: <b>${startsText(o)}</b></p>` : ''}
+      ${times.length ? `<ul class="mt-1">${times.map((g) => {
+        const b = g[0], from = g.map((x) => x.date).sort()[0], until = b.until;
+        return `<li class="row"><i class="mk class" style="--k:var(--class)"></i><span class="min-w-0 flex-1 [overflow-wrap:anywhere]"><b>${b.weekly ? g.map((x) => dayName(toDate(x.date).getDay())).join(', ') : when(b.date)}</b>
+          <span class="nums block text-sm text-muted">${clockTime(b.start)} to ${clockTime(b.end)}${b.room ? ', ' + esc(b.room) : ''}</span>
+          ${b.weekly && (from > today() || until) ? `<span class="block text-sm text-muted">${[from > today() && `Starts ${fmt(from, short)}`, until && `${from > today() ? 'ends' : 'Ends'} ${fmt(until, short)}`].filter(Boolean).join(', ')}</span>` : ''}</span>
+          <button class="icon-btn -mr-3" data-act="edit-meeting" data-id="${b.id}" aria-label="Edit these class times">${icon('edit')}</button></li>`;
+      }).join('')}</ul>` : '<p class="text-muted">No class times yet. Add them and they’ll show on your schedule.</p>'}</div>
+    <div class="du"><div class="flex items-center justify-between gap-3"><h2 class="title">Details</h2><button class="btn-line" data-act="edit-class" data-id="${c.id}">${icon('edit')}Edit</button></div>
+      ${facts.length ? `<dl class="mt-1 space-y-3">${facts.map(([k, v]) => `<div><dt class="text-sm text-muted">${k}</dt><dd class="whitespace-pre-line [overflow-wrap:anywhere]">${esc(v)}</dd></div>`).join('')}</dl>` : c.link ? '' : '<p class="text-muted">Add the professor, office hours, a link and notes.</p>'}
+      ${c.link ? `<a class="text-link mt-3 inline-flex min-h-11 items-center gap-1.5" target="_blank" rel="noopener" href="${esc(c.link)}">Open class website${icon('link', 'size-4')}</a>` : ''}</div>
+    <div class="du"><h2 class="title">Grade</h2>
+      <div class="mt-1 grid grid-cols-2 gap-3"><label><span class="mb-1 block text-sm text-muted">Current grade</span><select id="cp-grade" class="field" data-course="${c.id}" data-k="grade">${gradeOptions(c.grade, 'No grade yet')}</select></label>
+        <label><span class="mb-1 block text-sm text-muted">Credit hours</span><input id="cp-credits" class="field" data-course="${c.id}" data-k="credits" value="${esc(c.credits)}" type="number" min="0" max="30" step="0.5" inputmode="decimal"></label></div>
+      <p class="mt-3 text-sm text-muted">Your GPA uses this grade and these credits.</p></div></div>
+  <div class="min-w-0 space-y-3 lg:space-y-4">
+    <div class="du"><div class="flex items-center justify-between gap-3"><h2 class="title">Exams</h2><button class="btn-line" data-act="add-exam" data-course="${c.id}">${icon('plus')}Add</button></div>
+      ${exams.length ? `<ul>${exams.map((a) => assignmentRow(a, 'c')).join('')}</ul>` : '<p class="text-muted">No exams yet.</p>'}</div>
+    <div class="du"><div class="flex items-center justify-between gap-3"><h2 class="title">Assignments</h2><button class="btn-line" data-act="add-assignment" data-course="${c.id}">${icon('plus')}Add</button></div>
+      ${open.length ? `<ul>${open.map((a) => assignmentRow(a, 'c')).join('')}</ul>` : `<p class="text-muted">${work.length ? 'Everything is turned in.' : 'No assignments for this class.'}</p>`}
+      ${loose ? `<button class="quiet" data-act="edit-class" data-id="${c.id}">Choose its name in Canvas</button>` : ''}
+      ${done.length ? `<details id="class-done" class="mt-4" ${wasOpen ? 'open' : ''}><summary class="min-h-11 py-2 text-sm font-bold text-muted">Done, ${done.length}</summary><ul>${done.map((a) => assignmentRow(a, 'c')).join('')}</ul></details>` : ''}</div></div>`;
+}
+
+/* ============================================================
+   Exams. An exam is an assignment marked `exam`: its due date is
+   the day of the exam, and it's over once its start time passes.
+   ============================================================ */
+const examOver = (a) => !!a.exam && dueAt(a) < Date.now();
+const isOpen = (a) => !a.done && !examOver(a);
+const studyBlocks = (a) => state.blocks.filter((b) => b.for === a.id)
+  .flatMap((b) => blocksFrom(b.date, b.weekly ? Math.min(370, Math.max(0, dayGap(b.date, a.due) + 1)) : 1, [b])).filter((o) => o.from < dueAt(a));
+const spent = (list) => list.reduce((ms, o) => ms + o.to - o.from, 0);
+
+function examRow(a, where) {
+  const over = examOver(a), list = over ? [] : studyBlocks(a), next = over ? null : nextStudyFor(a), n = dayGap(today(), a.due);
+  const about = [where !== 'c' && className(a), a.room].filter(Boolean).map(esc).join(', ');
+  const short = !over && where !== 'h' && spent(list) < (a.study || 0.01) * 36e5;
+  return `<li class="row"><span class="grid size-5 shrink-0 place-items-center"><i class="mk exam${over ? ' done' : ''}" style="--k:var(--exam)"></i></span>
+    <div class="min-w-0 flex-1 [overflow-wrap:anywhere]"><span class="${over ? 'text-muted' : 'font-bold'}">${esc(a.title)}</span>
+      <span class="block text-sm text-muted">Exam${about ? ', ' + about : ''}</span>
+      ${list.length ? `<span class="nums block text-sm text-study">${hours(spent(list))}${a.study ? ` of ${hours(a.study * 36e5)}` : ''} study planned${next ? `, next ${whenLow(next.day)} at ${clockTime(next.b.start)}` : ''}</span>` : ''}
+      ${short ? `<button class="quiet text-study" data-act="plan-exam" data-id="${a.id}">${list.length ? 'Plan more study time' : 'Plan study time'}</button>` : ''}</div>
+    <span class="nums shrink-0 text-right text-sm text-muted">${!over && n > 1 ? `<b class="display block text-lg leading-tight text-[var(--school)]">${n} days</b>` : ''}${when(a.due)}${a.time ? `<span class="block">${clockTime(a.time)}</span>` : ''}</span>
+    ${editBtn('assignment', a.id, a.title)}</li>`;
+}
+function renderExams() {
+  const all = state.assignments.filter((a) => a.exam).sort((a, b) => dueAt(a) - dueAt(b)), ahead = all.filter((a) => !examOver(a)), past = all.filter(examOver).reverse();
+  const wasOpen = $('#past-exams') && $('#past-exams').open;
+  $('#exam-list').innerHTML = (ahead.length ? `<ul>${ahead.map((a) => assignmentRow(a, 's')).join('')}</ul>` : `<p class="text-muted">${past.length ? 'No exams coming up.' : 'Add an exam to get a countdown and a study plan that fits your schedule.'}</p>`) +
+    (past.length ? `<details id="past-exams" class="mt-4" ${wasOpen ? 'open' : ''}><summary class="min-h-11 py-2 text-sm font-bold text-muted">Past exams, ${past.length}</summary><ul>${past.map((a) => assignmentRow(a, 's')).join('')}</ul></details>` : '');
+}
+
+/* Suggests study sessions before an exam: spread over the days, in free time between 8 AM and 10 PM,
+   as close to the preferred hour as fits, with 15 minutes clear on each side and 4 hours a day at most. */
+function suggestStudy(a, { mins, len, pref, from, without = [] }) {
+  const GAP = 15 * 60000, start = from > today() ? from : today(), n = dayGap(start, a.due) + 1, picks = [];
+  if (n < 1 || !(mins > 0)) return { picks, left: Math.max(0, mins) };
+  const limit = a.time ? dueAt(a) - 36e5 : at(a.due, '00:00'), soonest = Date.now() + GAP;
+  const busy = blocksFrom(addDays(start, -1), n + 2, state.blocks.filter((b) => !without.includes(b))).map((o) => ({ from: o.from, to: o.to, day: o.day, mine: o.b.for === a.id }));
+  for (const x of state.assignments) if (x.exam && x.time && x !== a) busy.push({ from: dueAt(x), to: dueAt(x) + 2 * 36e5 });
+  /* The day of the exam is used only if it's the only day left. */
+  const days = Array.from({ length: n }, (_, i) => addDays(start, i)).filter((d) => (d < a.due || n === 1) && at(d, '08:00') + len * 60000 <= limit);
+  const load = Object.fromEntries(days.map((d) => [d, busy.filter((x) => x.mine && x.day === d).reduce((m, x) => m + (x.to - x.from) / 60000, 0)]));
+  const slot = (day, m) => {
+    let best = null;
+    for (let t = 8 * 60; t + m <= 22 * 60; t += 15) {
+      const time = `${pad(Math.floor(t / 60))}:${pad(t % 60)}`, f = at(day, time), to = f + m * 60000;
+      if (f < soonest || to > limit || busy.some((x) => x.from < to + GAP && f - GAP < x.to)) continue;
+      if (!best || Math.abs(t - pref) < Math.abs(best.t - pref)) best = { t, day, start: time, end: `${pad(Math.floor((t + m) / 60))}:${pad((t + m) % 60)}`, from: f, to };
+    }
+    return best;
+  };
+  const count = Math.ceil(mins / len);
+  let left = mins;
+  for (let i = 0; i < count && days.length; i++) {
+    const m = Math.max(15, Math.ceil(Math.min(len, left) / 15) * 15), want = count <= days.length ? Math.floor(((i + 1) * days.length) / count) - 1 : i % days.length;
+    const order = days.map((d, k) => ({ d, far: Math.abs(k - want) })).filter(({ d }) => load[d] + m <= 240).sort((x, y) => load[x.d] - load[y.d] || x.far - y.far);
+    let got = null;
+    for (const { d } of order) if ((got = slot(d, m))) break;
+    if (!got) break;
+    picks.push(got); busy.push(got); load[got.day] += m; left -= m;
+  }
+  return { picks: picks.sort((x, y) => x.from - y.from), left: Math.max(0, left) };
+}
+
+function planForm(a) {
+  if (examOver(a)) return;
+  const ahead = state.blocks.filter((b) => b.for === a.id && !b.weekly && b.kind === 'study' && at(b.date, b.start) > Date.now());
+  const early = addDays(a.due, -14);
+  let picks = [];
+  openDialog('Plan study time', `<form class="space-y-4">
+    <p class="[overflow-wrap:anywhere]"><b>${esc(a.title)}</b>, ${whenLow(a.due)}${a.time ? ` at ${clockTime(a.time)}` : ''}</p>
+    <div class="grid grid-cols-2 items-end gap-3">
+      ${field('Total hours', `<input class="field" type="number" name="hours" required min="0.5" max="200" step="0.5" inputmode="decimal" value="${a.study || 8}">`)}
+      ${field('Each session', `<select class="field" name="len">${[[30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours']].map(([n, t]) => `<option value="${n}" ${n === 60 ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
+      ${field('Best time', '<select class="field" name="pref"><option value="540">Morning</option><option value="840">Afternoon</option><option value="1080" selected>Evening</option></select>')}
+      ${field('Start on', `<input class="field" type="date" name="from" required min="${today()}" max="${a.due}" value="${early > today() ? early : today()}">`)}</div>
+    ${ahead.length ? `<label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="check" name="replace">Replace the ${plural(ahead.length, 'session')} still ahead</label>` : ''}
+    <div id="plan" aria-live="polite"></div>
+    <button id="plan-save" class="btn-solid w-full"></button></form>`,
+  (f) => {
+    const chosen = picks.filter((p, i) => f['s' + i]);
+    if (!chosen.length) return false;
+    const old = f.replace ? ahead : [], was = a.study;
+    const made = chosen.map((p) => ({ id: uid(), kind: 'study', title: a.title.slice(0, 120), date: p.day, start: p.start, end: p.end, weekly: false, until: null, skip: [], remind: 10, for: a.id }));
+    state.blocks = state.blocks.filter((b) => !old.includes(b)).concat(made); a.study = +f.hours;
+    const ids = new Set(made.map((b) => b.id));
+    toast(`Added ${plural(made.length, 'study session')} to your schedule.`, { label: 'Undo', run: () => { state.blocks = state.blocks.filter((b) => !ids.has(b.id)).concat(old); a.study = was; commit(); } }, 12000);
+  });
+  const label = () => { const n = dlg.querySelectorAll('#plan input:checked').length, b = $('#plan-save'); b.disabled = !n; b.classList.toggle('opacity-50', !n); b.textContent = n ? `Add ${plural(n, 'session')}` : 'No sessions to add'; };
+  const draw = () => {
+    const f = Object.fromEntries(new FormData(dlg.querySelector('form'))), without = f.replace ? ahead : [], goal = +f.hours * 60;
+    const kept = spent(studyBlocks(a).filter((o) => !without.includes(o.b))) / 60000, need = goal - kept;
+    const r = suggestStudy(a, { mins: need, len: +f.len, pref: +f.pref, from: f.from || today(), without });
+    picks = r.picks;
+    $('#plan').innerHTML = `${kept && goal ? `<p class="mb-2 text-sm text-muted">You already have ${hours(kept * 60000)} planned, ${need > 0 ? 'so this adds the rest' : 'which covers it'}.</p>` : ''}
+      ${picks.length ? `<p class="font-bold">Suggested sessions</p><ul>${picks.map((p, i) => `<li><label class="nums flex min-h-11 items-center gap-3 border-b border-line"><input type="checkbox" class="check" name="s${i}" checked style="accent-color:var(--study)"><span>${fmt(p.day, { weekday: 'short', month: 'short', day: 'numeric' })}, ${clockTime(p.start)} to ${clockTime(p.end)}</span></label></li>`).join('')}</ul>` : ''}
+      ${goal && need > 0 && r.left > 0 ? `<p class="mt-2 text-sm text-bills">${picks.length ? `${hours(r.left * 60000)} didn’t fit before the exam.` : 'There’s no free time for this before the exam.'} Try shorter sessions${f.from > today() ? ', or start earlier' : ''}.</p>` : ''}`;
+    label();
+  };
+  dlg.onInput = (e) => (/^s\d+$/.test(e.target.name) ? label() : draw());
+  draw();
 }
 
 /* ============================================================
@@ -1233,7 +1556,7 @@ function gauge({ value, max, step, text, label, color = 'var(--c)' }) { /* drawn
 function nextUp() {
   const now = Date.now();
   const a = state.assignments.filter((x) => !x.done && dueAt(x) > now).sort((x, y) => dueAt(x) - dueAt(y))[0];
-  if (a) return { to: dueAt(a), title: a.title, sub: `${a.course ? a.course + ', due ' : 'Due '}${whenLow(a.due)} at ${clockTime(a.time || '23:59')}`, kind: 'school' };
+  if (a) return { to: dueAt(a), title: a.title, sub: a.exam ? `${className(a) ? className(a) + ' exam' : 'Exam'} ${whenLow(a.due)}${a.time ? ` at ${clockTime(a.time)}` : ''}${a.room ? `, ${a.room}` : ''}` : `${a.course ? className(a) + ', due ' : 'Due '}${whenLow(a.due)} at ${clockTime(a.time || '23:59')}`, kind: 'school' };
   const o = blocksFrom(today(), 14).find((x) => x.from > now);
   return o ? { to: o.from, title: o.b.title, sub: `Starts ${whenLow(o.day)} at ${clockTime(o.b.start)}`, kind: o.b.kind } : null;
 }
@@ -1276,7 +1599,7 @@ function renderFlight(anim) {
   for (const o of blocksFrom(addDays(t, -1), 9)) if (o.to > t0 && o.from < t1) svg += `<path d="${path(u(o.from), Math.max(u(o.to), u(o.from) + 0.004))}" fill="none" stroke="var(--${o.b.kind})" stroke-width="7"><title>${esc(o.b.title)}, ${when(o.day)}, ${blockTimes(o)}</title></path>`;
 
   const pts = [
-    ...state.assignments.map((a) => ({ ms: dueAt(a), kind: 'school', done: a.done, name: a.title })),
+    ...state.assignments.map((a) => ({ ms: dueAt(a), kind: 'school', exam: a.exam, done: !isOpen(a), name: a.title })),
     ...[t.slice(0, 7), addMonths(t.slice(0, 7), 1)].flatMap(billsFor).map((o) => ({ ms: at(o.date, '12:00'), kind: 'bills', done: o.paid, name: o.b.name }))
   ].filter((p) => p.ms >= t0 && p.ms < t1).sort((a, b) => a.ms - b.ms);
   let lastX = -99, stack = 0;
@@ -1285,13 +1608,13 @@ function renderFlight(anim) {
     const x = Math.min(X(u(p.ms)), X((Math.floor(u(p.ms) * 8 + 1e-6) + 1) / 8) - 10), k = (x - L) / (W - L - R);
     stack = x - lastX < 12 ? stack + 1 : 0; if (!stack) lastX = x;
     const cx = stack ? lastX : x, y = Y(k) - stack * 17, paint = p.done ? `fill="var(--screen)" stroke="var(--${p.kind})" stroke-width="2"` : `fill="var(--${p.kind})" stroke="var(--screen)" stroke-width="2"`;
-    svg += `<g class="pt" style="--d:${k.toFixed(3)}"><title>${esc(p.name)}</title>${p.kind === 'school' ? `<circle cx="${cx}" cy="${y}" r="7" ${paint}/>` : `<path d="M${cx} ${y - 8}l8 8-8 8-8-8z" ${paint}/>`}</g>`;
+    svg += `<g class="pt" style="--d:${k.toFixed(3)}"><title>${esc(p.name)}</title>${p.kind === 'school' ? `${p.exam ? `<circle cx="${cx}" cy="${y}" r="11" fill="var(--screen)" stroke="var(--exam)" stroke-width="2"/>` : ''}<circle cx="${cx}" cy="${y}" r="7" ${paint}/>` : `<path d="M${cx} ${y - 8}l8 8-8 8-8-8z" ${paint}/>`}</g>`;
   }
   const a = (Math.atan2(Y(now + 0.004) - Y(now), X(now + 0.004) - X(now)) * 180) / Math.PI;
   svg += `<circle class="ping" cx="${X(now).toFixed(1)}" cy="${Y(now).toFixed(1)}" r="9" fill="none" stroke="var(--hud)" stroke-width="1.5"/>`;
   svg += `<path transform="translate(${X(now).toFixed(1)} ${Y(now).toFixed(1)}) rotate(${a.toFixed(1)})" d="M15 0L-9 -9L-4 0L-9 9Z" fill="var(--ink)" stroke="var(--screen)" stroke-width="2" stroke-linejoin="round"><title>Now</title></path>`;
-  const n = (kind) => pts.filter((p) => p.kind === kind && !p.done).length;
-  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block${anim ? ' draw' : ''}" role="img" aria-label="The next 8 days: ${plural(n('school'), 'assignment')} and ${plural(n('bills'), 'bill')} due.">${svg}</svg>`;
+  const n = (kind) => pts.filter((p) => (p.exam ? 'exam' : p.kind) === kind && !p.done).length;
+  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block${anim ? ' draw' : ''}" role="img" aria-label="The next 8 days: ${n('exam') ? plural(n('exam'), 'exam') + ', ' : ''}${plural(n('school'), 'assignment')} and ${plural(n('bills'), 'bill')} due.">${svg}</svg>`;
 }
 
 /* ============================================================
@@ -1338,7 +1661,8 @@ async function importCanvas(file) {
     const title = (m ? m[1] : e.SUMMARY || '').slice(0, 200), course = (m ? m[2] : '').slice(0, 80);
     if (!d || !title) continue;
     const link = /^https:\/\/\S+$/.test(e.URL || '') ? e.URL : null, have = state.assignments.find((a) => a.canvasId === e.UID);
-    if (have) { if (have.title !== title || have.due !== d.due || have.time !== d.time) changed++; Object.assign(have, { title, course: course || have.course, ...d, link }); }
+    if (have && have.exam) have.link = link; /* you set an exam's name, date and time yourself */
+    else if (have) { if (have.title !== title || have.due !== d.due || have.time !== d.time) changed++; Object.assign(have, { title, course: course || have.course, ...d, link }); }
     else if (dueAt(d) < Date.now()) past++;
     else { state.assignments.push({ id: uid(), title, course, ...d, done: false, canvasId: e.UID.slice(0, 200), link }); added++; }
   }
@@ -1350,7 +1674,7 @@ async function importCanvas(file) {
 function icsForm() {
   const box = (name, label) => `<label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="check" name="${name}" checked>${label}</label>`;
   openDialog('Add to my calendar', `<form><p>This downloads a file. Open it on your phone or laptop to add everything to your calendar.</p>
-    <div class="mt-3">${box('study', 'Study time')}${box('shift', 'Work shifts')}${box('school', 'Assignment due dates')}${box('bills', 'Bills due in the next 3 months')}</div>
+    <div class="mt-3">${box('class', 'Class times')}${box('study', 'Study time')}${box('shift', 'Work shifts')}${box('school', 'Assignments and exams')}${box('bills', 'Bills due in the next 3 months')}</div>
     <p class="mt-2 text-sm text-muted">Apple Calendar keeps the reminder times you set here. Google Calendar may use its own default reminder instead. Changes you make later need a new download.</p>
     <p id="dlg-error" role="alert" class="mt-3 text-danger" hidden></p><button class="btn-solid mt-5 w-full">Download calendar file</button></form>`,
   (f) => {
@@ -1375,12 +1699,13 @@ function buildIcs(want) {
       lines.push('RRULE:FREQ=WEEKLY' + (b.until ? `;UNTIL=${new Date(at(b.until, '23:59')).toISOString().replace(/[-:]|\.\d+/g, '')}` : ''));
       b.skip.forEach((s) => lines.push(`EXDATE;TZID=${zone}:${d8(s)}T${t6(b.start)}`));
     }
-    add(b.id, (b.kind === 'study' ? 'Study: ' : 'Work: ') + b.title, lines, b.remind === null ? null : `-PT${b.remind}M`);
+    if (b.room) lines.push(`LOCATION:${txt(b.room)}`);
+    add(b.id, { study: 'Study: ', shift: 'Work: ', class: '' }[b.kind] + b.title, lines, b.remind === null ? null : `-PT${b.remind}M`);
   }
   const { days, time } = state.remind, [h, m] = time.split(':').map(Number);
   const mins = days === null ? null : h * 60 + m - days * 1440, lead = mins === null ? null : `${mins < 0 ? '-' : ''}PT${Math.abs(mins)}M`;
   const allDay = (day) => [`DTSTART;VALUE=DATE:${d8(day)}`, `DTEND;VALUE=DATE:${d8(addDays(day, 1))}`, 'TRANSP:TRANSPARENT'];
-  if (want.school) for (const a of state.assignments) if (!a.done && a.due >= today()) add(a.id, `Due${a.time ? ' ' + clockTime(a.time) : ''}: ${a.title}${a.course ? ` (${a.course})` : ''}`, allDay(a.due), lead);
+  if (want.school) for (const a of state.assignments) if (isOpen(a) && a.due >= today()) add(a.id, `${a.exam ? 'Exam' : 'Due'}${a.time ? ' ' + clockTime(a.time) : ''}: ${a.title}${a.course ? ` (${className(a)})` : ''}`, [...allDay(a.due), ...(a.room ? [`LOCATION:${txt(a.room)}`] : [])], lead);
   if (want.bills) for (let i = 0; i < 3; i++) for (const o of billsFor(addMonths(today().slice(0, 7), i))) if (!o.paid && o.date >= today()) add(`${o.b.id}-${o.ym}`, `Bill: ${o.b.name} ${money(o.amount)}`, allDay(o.date), lead);
   out.push('END:VCALENDAR');
   /* Long lines have to be folded in this format. */
@@ -1404,10 +1729,10 @@ async function download(text, name, type) {
    ============================================================ */
 function reminders() {
   const t = today(), out = [], { days, time } = state.remind;
-  for (const o of blocksFrom(t, 2)) if (o.b.remind !== null) out.push({ ms: o.from - o.b.remind * 60000, text: `${o.b.kind === 'study' ? 'Study time' : 'Work shift'}: ${o.b.title} at ${clockTime(o.b.start)}` });
+  for (const o of blocksFrom(t, 2)) if (o.b.remind !== null) out.push({ ms: o.from - o.b.remind * 60000, text: `${{ study: 'Study time', shift: 'Work shift', class: 'Class' }[o.b.kind]}: ${o.b.title} at ${clockTime(o.b.start)}${o.b.room ? `, ${o.b.room}` : ''}` });
   if (days !== null) {
     const day = addDays(t, days), ms = at(t, time), rel = whenLow(day);
-    for (const a of state.assignments) if (!a.done && a.due === day) out.push({ ms, text: `${a.title} is due ${rel}` });
+    for (const a of state.assignments) if (isOpen(a) && a.due === day) out.push({ ms, text: a.exam ? `Exam: ${a.title} is ${rel}${a.time ? ` at ${clockTime(a.time)}` : ''}` : `${a.title} is due ${rel}` });
     for (const o of billsFor(day.slice(0, 7))) if (!o.paid && o.date === day) out.push({ ms, text: `${o.b.name} bill, ${money(o.amount)}, is due ${rel}` });
   }
   return out;
@@ -1433,12 +1758,13 @@ const editBtn = (kind, id, label, extra = '') =>
   `<button class="icon-btn -mr-3" data-act="edit-${kind}" data-id="${id}" ${extra} aria-label="Edit ${esc(label)}">${icon('edit')}</button>`;
 
 function assignmentRow(a, where) {
+  if (a.exam) return examRow(a, where);
   const late = !a.done && dueAt(a) < Date.now(), study = !a.done && nextStudyFor(a);
   return `<li class="row">
     <input type="checkbox" class="check" id="${where}-a-${a.id}" data-act="toggle-assignment" data-id="${a.id}" ${a.done ? 'checked' : ''} style="accent-color:var(--school)">
     <label for="${where}-a-${a.id}" class="min-w-0 flex-1 [overflow-wrap:anywhere]">
       <span class="${a.done ? 'text-muted line-through' : 'font-bold'}">${esc(a.title)}</span>
-      ${a.course ? `<span class="block text-sm text-muted">${esc(a.course)}</span>` : ''}
+      ${a.course && where !== 'c' ? `<span class="block text-sm text-muted">${esc(className(a))}</span>` : ''}
       ${study ? `<span class="nums block text-sm text-study">Study ${whenLow(study.day)}, ${clockTime(study.b.start)}</span>` : ''}
     </label>
     <span class="shrink-0 text-sm ${late ? 'font-bold text-danger' : 'text-muted'}">${late ? 'Late, ' + whenLow(a.due) : when(a.due)}${a.time ? `<span class="nums block text-right">${clockTime(a.time)}</span>` : ''}</span>
@@ -1578,14 +1904,16 @@ function renderHome() {
   const t = today(), month = t.slice(0, 7);
   $('#h-home').textContent = longDay(t);
 
-  const openWork = state.assignments.filter((a) => !a.done);
+  const openItems = state.assignments.filter(isOpen), openWork = openItems.filter((a) => !a.exam);
+  const exam = openItems.filter((a) => a.exam && a.due <= addDays(t, 14)).sort((x, y) => dueAt(x) - dueAt(y))[0];
   const soon = openWork.filter((a) => dueAt(a) >= Date.now() && a.due < addDays(t, 7)).length;
   const late = openWork.filter((a) => dueAt(a) < Date.now()).length;
   const monthBills = billsFor(month), owed = sum(monthBills.filter((o) => !o.paid));
   const g = gpa();
   const bits = [];
   const link = (go, txt) => `<button class="text-link text-panel-ink" data-go="${go}">${txt}</button>`;
-  if (state.assignments.length) bits.push(`You have ${link('school', plural(soon, 'assignment'))} due in the next 7 days${late ? ` and ${late} running late` : ''}.`);
+  if (state.assignments.some((a) => !a.exam)) bits.push(`You have ${link('school', plural(soon, 'assignment'))} due in the next 7 days${late ? ` and ${late} running late` : ''}.`);
+  if (exam) bits.push(`Your next exam is ${link('school', esc(exam.title))}, ${whenLow(exam.due)}${exam.time ? ` at ${clockTime(exam.time)}` : ''}.`);
   if (monthBills.length) bits.push(owed ? `${link('bills', money(owed))} is still unpaid for ${monthName(month)}.` : `Every ${link('bills', monthName(month) + ' bill')} is paid.`);
   const shift = blocksFrom(t, 8).find((o) => o.b.kind === 'shift' && o.to > Date.now());
   if (shift) bits.push(shift.from <= Date.now() ? `You’re ${link('schedule', 'at work')} until ${clockTime(shift.b.end)}.` : `Your ${link('schedule', 'next shift')} is ${whenLow(shift.day)} at ${clockTime(shift.b.start)}.`);
@@ -1606,15 +1934,16 @@ function renderHome() {
         <button class="icon-btn -mr-3" data-act="cal-unpick" aria-label="Close this day and show what’s coming up">${icon('x')}</button></div>
       ${a.length + b.length + c.length ? `<ul>${c.map((o) => blockRow(o)).join('')}${a.map((x) => assignmentRow(x, 'h')).join('')}${b.map((o) => billRow(o, 'h')).join('')}</ul>` : '<p class="mt-1 text-muted">Nothing on this day.</p>'}
       <div class="mt-4 grid grid-cols-2 gap-2">
-        ${[['assignment', 'Assignment'], ['bill', 'Bill'], ['shift', 'Shift'], ['study', 'Study time']].map(([k, n]) => `<button class="btn-line" data-act="add-${k}" data-date="${pickedDay}">${icon('plus')}${n}</button>`).join('')}
+        ${[['assignment', 'Assignment'], ['exam', 'Exam'], ['class-time', 'Class'], ['shift', 'Shift'], ['study', 'Study time'], ['bill', 'Bill']].map(([k, n]) => `<button class="btn-line" data-act="add-${k}" data-date="${pickedDay}">${icon('plus')}${n}</button>`).join('')}
       </div>`;
   } else {
-    const limit = addDays(t, 7);
+    const limit = addDays(t, 7), soonBlocks = blocksFrom(addDays(t, -1), 3).filter((o) => o.to > Date.now());
+    const classDay = soonBlocks.find((o) => o.b.kind === 'class')?.day; /* one day of classes is enough here */
     const items = [
-      ...openWork.filter((a) => a.due <= limit).map((a) => ({ ms: dueAt(a), html: assignmentRow(a, 'h') })),
+      ...openItems.filter((a) => a.due <= limit).map((a) => ({ ms: dueAt(a), html: assignmentRow(a, 'h') })),
       ...[...unpaidBefore(month), ...billsFor(month), ...billsFor(addMonths(month, 1))]
         .filter((o) => !o.paid && o.date <= limit).map((o) => ({ ms: at(o.date, '12:00'), html: billRow(o, 'h') })),
-      ...blocksFrom(addDays(t, -1), 3).filter((o) => o.to > Date.now()).map((o) => ({ ms: o.from, html: blockRow(o, true) }))
+      ...soonBlocks.filter((o) => o.b.kind !== 'class' || o.day === classDay).map((o) => ({ ms: o.from, html: blockRow(o, true) }))
     ].sort((x, y) => x.ms - y.ms);
     box.innerHTML = `<h2 class="title">Coming up</h2>
       ${items.length ? `<ul>${items.slice(0, 8).map((i) => i.html).join('')}</ul>${items.length > 8 ? `<p class="mt-3 text-sm text-muted">And ${items.length - 8} more. Pick a day on the calendar to see the rest.</p>` : ''}`
@@ -1636,9 +1965,9 @@ function renderCalendar() {
 
   const byDay = {}; /* due dates first, so they're never the ones cut off */
   const put = (day, kind, done) => (byDay[day] ||= []).push({ kind, done });
-  state.assignments.forEach((a) => { if (a.due.startsWith(calMonth)) put(a.due, 'school', a.done); });
+  [...state.assignments].sort((x, y) => !!y.exam - !!x.exam).forEach((a) => { if (a.due.startsWith(calMonth)) put(a.due, a.exam ? 'exam' : 'school', !isOpen(a)); });
   billsFor(calMonth).forEach((o) => put(o.date, 'bills', o.paid));
-  blocksFrom(calMonth + '-01', lastDay(calMonth)).forEach((o) => put(o.day, o.b.kind, false));
+  blocksFrom(calMonth + '-01', lastDay(calMonth)).forEach((o) => { if (o.b.kind !== 'class') put(o.day, o.b.kind, false); }); /* classes would mark nearly every day */
 
   const tabStop = pickedDay && pickedDay.startsWith(calMonth) ? pickedDay : t.startsWith(calMonth) ? t : calMonth + '-01';
   let html = '<span></span>'.repeat(toDate(calMonth).getDay());
@@ -1646,7 +1975,7 @@ function renderCalendar() {
     const day = `${calMonth}-${pad(d)}`;
     const items = byDay[day] || [];
     const n = (k) => items.filter((i) => i.kind === k).length;
-    const label = [longDay(day), day === t && 'today', n('school') && plural(n('school'), 'assignment'), n('bills') && plural(n('bills'), 'bill'), n('shift') && plural(n('shift'), 'work shift'), n('study') && plural(n('study'), 'study block')].filter(Boolean).join(', ');
+    const label = [longDay(day), day === t && 'today', n('exam') && plural(n('exam'), 'exam'), n('school') && plural(n('school'), 'assignment'), n('bills') && plural(n('bills'), 'bill'), n('shift') && plural(n('shift'), 'work shift'), n('study') && plural(n('study'), 'study block')].filter(Boolean).join(', ');
     const dots = items.slice(0, 4).map((i) => `<i class="mk ${i.kind}${i.done ? ' done' : ''}" style="--k:var(--${i.kind})"></i>`).join('');
     html += `<button id="day-${day}" data-act="pick-day" data-day="${day}" tabindex="${day === tabStop ? 0 : -1}" aria-label="${label}" aria-pressed="${day === pickedDay}" ${day === t ? 'aria-current="date"' : ''}
       class="flex h-14 flex-col items-center justify-start gap-1 rounded-lg pt-1.5 lg:h-16 ${day === pickedDay ? 'bg-c-soft ring-2 ring-c' : 'hover:bg-well'}">
@@ -1657,8 +1986,13 @@ function renderCalendar() {
 }
 
 function renderSchool() {
-  const t = today();
-  const all = [...state.assignments].sort((a, b) => dueAt(a) - dueAt(b));
+  const t = today(), page = openClass && find('courses', openClass);
+  if (!page) openClass = null;
+  $('#class-back').hidden = $('#class-page').hidden = !page; $('#school-main').hidden = !!page;
+  $('#h-school').textContent = page ? titleOf(page) : 'School';
+  if (page) renderClassPage(page); else $('#class-page').innerHTML = '';
+  renderClassList(); renderExams();
+  const all = state.assignments.filter((a) => !a.exam).sort((a, b) => dueAt(a) - dueAt(b));
   const open = all.filter((a) => !a.done), done = all.filter((a) => a.done).reverse();
   const group = (title, items) => (items.length ? `<h3 class="mt-6 text-sm font-bold text-muted">${title}</h3><ul>${items.map((a) => assignmentRow(a, 's')).join('')}</ul>` : '');
   const wasOpen = $('#done-box') && $('#done-box').open;
@@ -1671,12 +2005,11 @@ function renderSchool() {
     (done.length ? `<details id="done-box" class="mt-6" ${wasOpen ? 'open' : ''}><summary class="min-h-11 py-2 text-sm font-bold text-muted">Done, ${done.length}</summary><ul>${done.map((a) => assignmentRow(a, 's')).join('')}</ul>
       <button class="mt-3 min-h-11 text-sm font-bold text-muted underline underline-offset-4 hover:text-ink" data-act="clear-done">Delete finished assignments</button></details>` : '');
 
-  const grade = (g, none = 'Grade') => ['', ...Object.keys(GRADES), 'P'].map((v) => `<option value="${v}" ${v === g ? 'selected' : ''}>${v === '' ? none : v === 'P' ? 'Pass' : v}</option>`).join('');
   $('#gpa-rows').innerHTML = state.courses.map((c, i) => `
     <div class="grid grid-cols-[1fr_1fr_2.75rem] gap-2 border-b border-line py-3 sm:grid-cols-[minmax(0,1fr)_5.5rem_6rem_2.75rem]">
       <input id="c-name-${c.id}" class="field col-span-3 sm:col-span-1" data-course="${c.id}" data-k="name" ${whatIfOn ? 'disabled' : ''} value="${esc(c.name)}" maxlength="80" placeholder="Class name" aria-label="Class ${i + 1} name" autocomplete="off">
       <input id="c-cred-${c.id}" class="field" data-course="${c.id}" data-k="credits" ${whatIfOn ? 'disabled' : ''} value="${esc(c.credits)}" type="number" min="0" max="30" step="0.5" inputmode="decimal" placeholder="Credits" aria-label="Class ${i + 1} credit hours">
-      <select id="c-grade-${c.id}" class="field ${whatIfOn ? 'col-span-2' : ''}" data-course="${c.id}" data-k="${whatIfOn ? 'whatIf' : 'grade'}" aria-label="Class ${i + 1} ${whatIfOn ? 'what-if ' : ''}grade">${whatIfOn ? grade(c.whatIf || '', c.grade ? `Real: ${c.grade === 'P' ? 'Pass' : c.grade}` : 'No grade') : grade(c.grade)}</select>
+      <select id="c-grade-${c.id}" class="field ${whatIfOn ? 'col-span-2' : ''}" data-course="${c.id}" data-k="${whatIfOn ? 'whatIf' : 'grade'}" aria-label="Class ${i + 1} ${whatIfOn ? 'what-if ' : ''}grade">${whatIfOn ? gradeOptions(c.whatIf || '', c.grade ? `Real: ${c.grade === 'P' ? 'Pass' : c.grade}` : 'No grade') : gradeOptions(c.grade)}</select>
       ${whatIfOn ? '' : `<button class="icon-btn" data-act="delete-course" data-id="${c.id}" aria-label="Remove ${esc(c.name || 'class ' + (i + 1))}">${icon('x')}</button>`}
     </div>`).join('');
   renderGpa();
@@ -1827,11 +2160,11 @@ const chimeAlreadyPlayed = () => !!(queued && audio && audio.state === 'running'
 const dlg = $('#dlg');
 let onSubmit = null;
 function openDialog(title, body, submit) {
-  onSubmit = submit;
+  onSubmit = submit; dlg.onInput = null;
   dlg.innerHTML = `<div class="mb-4 flex items-center justify-between gap-3"><h2 id="dlg-title" class="text-xl font-bold">${esc(title)}</h2>
     <button type="button" class="icon-btn -mr-3" data-act="close" aria-label="Close">${icon('x')}</button></div>${body}`;
   dlg.showModal();
-  const first = dlg.querySelector('input, select');
+  const first = dlg.querySelector('input:not([type="hidden"]), select');
   if (first) first.focus();
 }
 const field = (label, control) => `<label class="block cursor-auto"><span class="mb-1 block font-bold">${label}</span>${control}</label>`;
@@ -1847,23 +2180,39 @@ function removeItem(list, id, name) {
   toast(`Deleted ${name}.`, { label: 'Undo', run: () => { state[list].splice(i, 0, item); commit(); } });
 }
 
-function assignmentForm(a, date) {
-  const names = [...new Set([...state.courses.map((c) => c.name), ...state.assignments.map((x) => x.course)].filter(Boolean))];
-  openDialog(a ? 'Edit assignment' : 'Add assignment', `<form class="space-y-4">
-    ${field('Assignment', `<input class="field" name="title" required maxlength="200" autocomplete="off" value="${esc(a ? a.title : '')}">`)}
-    ${field('Class', `<input class="field" name="course" maxlength="80" list="class-names" autocomplete="off" value="${esc(a ? a.course : '')}">`)}
+/* One form for assignments and exams. `draft` holds what's typed when you switch between the two. */
+function assignmentForm(a, { date, course = '', exam = !!(a && a.exam), draft } = {}) {
+  const names = [...new Set([...state.courses.map((c) => c.name), ...state.assignments.map(className)].filter(Boolean))];
+  const shown = a ? className(a) : course, thing = exam ? 'exam' : 'assignment';
+  const v = { title: a ? a.title : '', course: shown, due: a ? a.due : date || today(), time: (a && a.time) || '', room: (a && a.room) || '', study: (a && a.study) || '', ...draft };
+  if (!exam && !v.time) v.time = '23:59';
+  if (exam && v.time === '23:59') v.time = '';
+  openDialog(`${a ? 'Edit' : 'Add'} ${thing}`, `<form class="space-y-4">
+    ${field(exam ? 'Exam' : 'Assignment', `<input class="field" name="title" required maxlength="200" autocomplete="off" ${exam ? 'placeholder="Midterm"' : ''} value="${esc(v.title)}">`)}
+    ${field('Class', `<input class="field" name="course" maxlength="80" list="class-names" autocomplete="off" value="${esc(v.course)}">`)}
     <datalist id="class-names">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
-    ${field('Due date', `<input class="field" type="date" name="due" required max="2099-12-31" value="${a ? a.due : date || today()}">`)}
-    ${field('Time due', `<input class="field" type="time" name="time" required value="${(a && a.time) || '23:59'}">`)}
-    ${a ? `<div class="flex flex-wrap gap-x-5"><button type="button" class="quiet text-study" data-act="plan-study">Plan study time</button>${a.link ? `<a class="quiet inline-flex items-center gap-1.5" target="_blank" rel="noopener" href="${esc(a.link)}">Open in Canvas${icon('link', 'size-4')}</a>` : ''}</div>` : ''}
-    ${actions(a ? 'Save assignment' : 'Add assignment', a && 'dlg-delete')}</form>`,
+    ${field(exam ? 'Date' : 'Due date', `<input class="field" type="date" name="due" required max="2099-12-31" value="${esc(v.due)}">`)}
+    ${exam ? `<div class="grid grid-cols-2 gap-3">${field('Starts', `<input class="field" type="time" name="time" value="${esc(v.time)}">`)}${field('Room', `<input class="field" name="room" maxlength="60" autocomplete="off" value="${esc(v.room)}">`)}</div>
+      ${field('Hours you want to study', `<input class="field" type="number" name="study" min="0.5" max="200" step="0.5" inputmode="decimal" value="${esc(v.study)}">`)}`
+      : field('Time due', `<input class="field" type="time" name="time" required value="${esc(v.time)}">`)}
+    <div class="flex flex-wrap gap-x-5">${a && !examOver(a) ? '<button type="button" class="quiet text-study" data-act="plan-study">Plan study time</button>' : ''}<button type="button" class="quiet" data-act="swap-kind">${exam ? 'Change to an assignment' : 'Change to an exam'}</button>${a && a.link ? `<a class="quiet inline-flex items-center gap-1.5" target="_blank" rel="noopener" href="${esc(a.link)}">Open in Canvas${icon('link', 'size-4')}</a>` : ''}</div>
+    ${actions(`${a ? 'Save' : 'Add'} ${thing}`, a && 'dlg-delete')}</form>`,
   (f) => {
-    const v = { title: f.title.trim(), course: f.course.trim(), due: f.due, time: f.time === '23:59' ? null : f.time };
-    if (!v.title) return false;
-    if (a) Object.assign(a, v); else state.assignments.push({ id: uid(), ...v, done: false, canvasId: null, link: null });
+    const next = { title: f.title.trim(), course: a && f.course.trim() === shown ? a.course : f.course.trim(), due: f.due, time: !f.time || f.time === '23:59' ? null : f.time,
+      exam: exam || undefined, room: (exam && f.room.trim()) || undefined, study: (exam && +f.study) || undefined };
+    if (!next.title) return false;
+    if (a) { Object.assign(a, next); if (exam) a.done = false; return; }
+    const made = { id: uid(), ...next, done: false, canvasId: null, link: null };
+    state.assignments.push(made);
+    if (exam && !examOver(made)) toast(`Added ${made.title}.`, { label: 'Plan study time', run: () => { const x = find('assignments', made.id); if (x) planForm(x); } }, 12000);
   });
-  dlg.onPlan = () => blockForm('study', null, a.due > today() ? addDays(a.due, -1) : today(), a.id);
-  dlg.onDelete = () => removeItem('assignments', a.id, a.title);
+  dlg.onSwap = () => { const typed = Object.fromEntries(new FormData(dlg.querySelector('form'))); dlg.close(); assignmentForm(a, { exam: !exam, draft: typed }); };
+  dlg.onPlan = () => (a.exam ? planForm(a) : blockForm('study', null, a.due > today() ? addDays(a.due, -1) : today(), a.id));
+  dlg.onDelete = () => {
+    if (!a.exam) return removeItem('assignments', a.id, a.title);
+    const its = (b) => b.for === a.id && b.kind === 'study' && !b.weekly && at(b.date, b.start) > Date.now(), n = state.blocks.filter(its).length;
+    dropWith(`Deleted ${a.title}${n ? ` and ${plural(n, 'study session')}` : ''}.`, { list: 'assignments', id: a.id }, its);
+  };
 }
 
 function taskForm(k) {
@@ -1998,13 +2347,23 @@ const ACT = {
   'cal-unpick': () => { const d = pickedDay; pickedDay = null; renderHome(); $('#day-' + d)?.focus({ preventScroll: true }); },
   'pick-day': (el) => { const d = el.dataset.day; pickedDay = pickedDay === d ? null : d; renderHome(); $('#day-' + d).focus({ preventScroll: true }); },
 
-  'add-assignment': (el) => assignmentForm(null, el.dataset.date),
+  'add-assignment': (el) => assignmentForm(null, { date: el.dataset.date, course: find('courses', el.dataset.course)?.name }),
+  'add-exam': (el) => assignmentForm(null, { exam: true, date: el.dataset.date, course: find('courses', el.dataset.course)?.name }),
+  'swap-kind': () => dlg.onSwap(),
+  'plan-exam': (el) => planForm(find('assignments', el.dataset.id)),
+  'add-class': () => classForm(),
+  'edit-class': (el) => classForm(find('courses', el.dataset.id)),
+  'open-class': (el) => showClass(el.dataset.id),
+  'close-class': () => { const id = openClass; openClass = null; renderSchool(); scrollTo(0, 0); enterSection(); $('#class-' + id)?.focus({ preventScroll: true }); },
+  'add-class-time': (el) => classTimeForm(null, null, el.dataset.date),
+  'add-meeting': (el) => classTimeForm(find('courses', el.dataset.id)),
+  'edit-meeting': (el) => { const b = find('blocks', el.dataset.id), c = find('courses', b.course); if (b.weekly) classTimeForm(c, meetings(c).find((g) => g.includes(b))); else blockForm('class', b, b.date); },
   'edit-assignment': (el) => assignmentForm(find('assignments', el.dataset.id)),
   'toggle-assignment': (el) => { const a = find('assignments', el.dataset.id); a.done = !a.done; commit(); },
   'clear-done': () => {
     const old = state.assignments;
-    state.assignments = old.filter((a) => !a.done);
-    const gone = old.filter((a) => a.done);
+    state.assignments = old.filter((a) => !a.done || a.exam);
+    const gone = old.filter((a) => a.done && !a.exam);
     commit();
     toast(`Deleted ${plural(gone.length, 'finished assignment')}.`, { label: 'Undo', run: () => { state.assignments.push(...gone); commit(); } });
   },
@@ -2036,7 +2395,7 @@ const ACT = {
   'end-semester': semesterForm,
   'reopen-semester': (el) => reopenSemester(find('semesters', el.dataset.id)),
   'delete-semester': (el) => { const x = find('semesters', el.dataset.id); removeItem('semesters', x.id, `the ${x.name} record`); },
-  'delete-course': (el) => { const c = find('courses', el.dataset.id); removeItem('courses', c.id, c.name || 'the class'); },
+  'delete-course': (el) => deleteClass(find('courses', el.dataset.id)),
 
   'edit-task': (el) => taskForm(find('tasks', el.dataset.id)),
   'toggle-task': (el) => { const k = find('tasks', el.dataset.id); k.doneOn = taskDone(k) ? null : today(); commit(); },
@@ -2073,6 +2432,7 @@ document.addEventListener('click', (e) => {
   ACT[el.dataset.act](el);
 });
 
+dlg.addEventListener('input', (e) => { if (dlg.onInput) dlg.onInput(e); });
 dlg.addEventListener('submit', (e) => {
   e.preventDefault();
   if (onSubmit && onSubmit(Object.fromEntries(new FormData(e.target))) !== false) { dlg.close(); commit(); }
@@ -2088,12 +2448,25 @@ $('#task-form').addEventListener('submit', (e) => {
 });
 
 /* GPA fields save as you type, without redrawing the field you're in. */
+const nameBefore = new Map();
 $('#gpa-rows').addEventListener('input', (e) => {
   const c = find('courses', e.target.dataset.course);
   if (!c) return;
   const k = e.target.dataset.k;
+  if (k === 'name' && c.name.trim() && !nameBefore.has(c.id)) nameBefore.set(c.id, c.name);
   c[k] = k === 'whatIf' ? e.target.value || undefined : e.target.value;
   save(); renderGpa(); renderHome();
+});
+
+/* Once you finish typing a new class name, carry it over from the name it had before you started. */
+$('#gpa-rows').addEventListener('change', (e) => {
+  const c = e.target.dataset.k === 'name' && find('courses', e.target.dataset.course);
+  if (c && c.name.trim()) { renamed(c, nameBefore.get(c.id)); nameBefore.delete(c.id); save(); }
+  if (e.target.dataset.course) { renderClassList(); renderSchedule(); }
+});
+$('#class-page').addEventListener('change', (e) => {
+  const c = e.target.dataset.course && find('courses', e.target.dataset.course);
+  if (c) { c[e.target.dataset.k] = e.target.value; commit(); }
 });
 
 /* Arrow keys move around the calendar. */
@@ -2123,11 +2496,16 @@ $('#prior').addEventListener('input', (e) => {
   state.prior[e.target.dataset.k] = e.target.value;
   save(); renderCumulative(); renderHome();
 });
+$('#goal').addEventListener('input', (e) => {
+  const v = { gpa: '', credits: '', ...state.goal, [e.target.dataset.goal]: e.target.value };
+  state.goal = v.gpa || v.credits ? v : undefined;
+  save(); renderGoal();
+});
 for (const ev of ['input', 'change']) $('#pay-form').addEventListener(ev, (e) => {
   const k = e.target.dataset.pay;
-  if (!k || state.pay[k] === e.target.value) return;
-  state.pay[k] = e.target.value;
-  if (k === 'freq' || k === 'hours' || k === 'ot') payNote = '';
+  if (!k || (state.pay[k] ?? '') === e.target.value) return;
+  state.pay[k] = k === 'start' ? e.target.value || undefined : e.target.value;
+  if (k === 'start' || k === 'freq' || k === 'hours' || k === 'ot') payNote = '';
   save(); renderPay();
 });
 $('#rem-days').addEventListener('change', (e) => { state.remind.days = e.target.value === '' ? null : +e.target.value; save(); });
@@ -2312,24 +2690,31 @@ function paycheck(p = state.pay) {
   return { P, gross, pre, fed, ss, med, st, loc, net, stName, locName };
 }
 
-/* The pay period that includes today, for filling hours from the schedule. */
-function payPeriod(freq, day = today()) {
-  const ym = day.slice(0, 7), s = weekStart(day);
-  if (freq === 'weekly') return [s, addDays(s, 6)];
-  if (freq === 'biweekly') return [s, addDays(s, 13)];
+/* The pay period that includes today, for filling hours from the schedule. Weekly and two-week periods are
+   counted from the first day of any period. Without one, a week starts on Sunday and two weeks can't be known. */
+function payPeriod(freq, day = today(), start = state.pay.start) {
+  const ym = day.slice(0, 7), n = { weekly: 7, biweekly: 14 }[freq];
+  if (n) {
+    if (!start && n === 14) return null;
+    const first = addDays(day, -(((dayGap(start || weekStart(day), day) % n) + n) % n));
+    return [first, addDays(first, n - 1)];
+  }
   if (freq === 'semimonthly') return +day.slice(8) <= 15 ? [ym + '-01', ym + '-15'] : [ym + '-16', `${ym}-${lastDay(ym)}`];
   return [ym + '-01', `${ym}-${lastDay(ym)}`];
 }
+const periodText = ([a, b]) => `${fmt(a, { month: 'short', day: 'numeric' })} to ${fmt(b, { month: 'short', day: 'numeric' })}`;
 let payNote = '';
 function fillFromSchedule() {
-  const [a, b] = payPeriod(state.pay.freq);
-  const days = Math.round((at(b, '12:00') - at(a, '12:00')) / 864e5) + 1;
+  const period = payPeriod(state.pay.freq);
+  if (!period) { payNote = 'Enter the first day of any pay period above, so the right two weeks are counted.'; renderPay(); return $('#pay-start').focus(); }
+  const [a, b] = period, days = dayGap(a, b) + 1;
   const shifts = blocksFrom(a, days).filter((o) => o.b.kind === 'shift');
   const weeks = {};
-  for (const o of shifts) weeks[weekStart(o.day)] = (weeks[weekStart(o.day)] || 0) + (o.to - o.from) / 36e5;
+  const weekOf = (day) => (state.pay.freq.endsWith('weekly') ? Math.floor(dayGap(a, day) / 7) : weekStart(day));
+  for (const o of shifts) weeks[weekOf(o.day)] = (weeks[weekOf(o.day)] || 0) + (o.to - o.from) / 36e5;
   let reg = 0, ot = 0;
   for (const h of Object.values(weeks)) { reg += Math.min(40, h); ot += Math.max(0, h - 40); }
-  const range = `${fmt(a, { month: 'short', day: 'numeric' })} to ${fmt(b, { month: 'short', day: 'numeric' })}`;
+  const range = periodText(period);
   if (!shifts.length) { payNote = `No shifts scheduled ${range}. Add them on the Schedule tab, or type your hours.`; return renderPay(); }
   state.pay.hours = String(+reg.toFixed(2)); state.pay.ot = ot ? String(+ot.toFixed(2)) : '';
   payNote = `Filled from ${plural(shifts.length, 'shift')}, ${range}.${ot ? ' Hours over 40 in a week count as overtime.' : ''}`;
@@ -2338,9 +2723,11 @@ function fillFromSchedule() {
 
 function renderPay() {
   const p = state.pay, box = $('#pay-form');
-  for (const el of box.querySelectorAll('[data-pay]')) if (document.activeElement !== el) el.value = p[el.dataset.pay];
+  for (const el of box.querySelectorAll('[data-pay]')) if (document.activeElement !== el) el.value = p[el.dataset.pay] ?? '';
   box.querySelectorAll('[data-act="pay-mode"]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === p.mode));
-  box.querySelectorAll('[data-for]').forEach((el) => { el.hidden = !el.dataset.for.split(' ').includes(p.mode) && !el.dataset.for.split(' ').includes('st-' + p.st); });
+  box.querySelectorAll('[data-for]').forEach((el) => { el.hidden = !el.dataset.for.split(' ').some((k) => [p.mode, 'st-' + p.st, 'f-' + p.freq].includes(k)); });
+  const period = payPeriod(p.freq);
+  $('#pay-period').textContent = period ? `This pay period is ${periodText(period)}.` : 'Needed to count shifts for the right two weeks.';
   $('#pay-local-label').textContent = p.st === 'IN' ? 'County tax (%)' : p.st === 'OH' ? 'City tax (%)' : 'Local tax (%)';
   $('#pay-note').textContent = payNote; $('#pay-note').hidden = !payNote;
 
@@ -2388,7 +2775,8 @@ function semesterForm() {
     openDialog('Finish your cumulative GPA first', `<p>Fill in both “GPA before this semester” and “GPA credit hours so far”, so this semester can be added to them.</p><button class="btn-solid mt-5 w-full" data-act="close">OK</button>`);
     return;
   }
-  const before = { ...state.prior };
+  const before = { ...state.prior }, t = today();
+  const meets = state.blocks.filter((b) => b.kind === 'class' && done.some((x) => x.id === b.course) && (b.weekly ? !b.until || b.until > t : b.date > t));
   /* Kept to six places: rounding here and again on screen could show the wrong second decimal. */
   const after = c ? { gpa: String(+c.value.toFixed(6)), credits: String(+c.credits.toFixed(2)) } : g.value === null ? { ...before } : { gpa: String(+g.value.toFixed(6)), credits: String(+g.credits.toFixed(2)) };
   if (!(+after.credits <= 999)) after.credits = '999';
@@ -2398,15 +2786,20 @@ function semesterForm() {
     <p>${g.value === null ? 'Pass/fail classes don’t change your GPA.' : `Semester GPA <b>${g.value.toFixed(2)}</b>. Your cumulative GPA ${c ? `goes from ${c.before.toFixed(2)} to` : 'starts at'} <b>${(+after.gpa).toFixed(2)}</b>.`}</p>
     ${!started && g.value !== null ? '<p class="text-sm text-bills">You haven’t entered a GPA from earlier semesters. If you have one, cancel and add it first.</p>' : ''}
     ${left ? `<p class="text-sm text-muted">${plural(left, 'class', 'classes')} without a grade or credits ${left === 1 ? 'stays' : 'stay'} on your list.</p>` : ''}
-    <p class="text-sm text-muted">These classes move to Past semesters, and your list is ready for new ones.</p>
+    <p class="text-sm text-muted">These classes move to Past semesters${meets.length ? ', their class times end today,' : ','} and your list is ready for new ones.</p>
     ${actions('End semester')}</form>`, (f) => {
     const rec = { id: uid(), name: f.name.trim() || semesterName(), ended: today(), gpa: g.value === null ? null : +g.value.toFixed(6), credits: g.credits,
-      courses: done.map(({ name, credits, grade }) => ({ name: name.trim(), credits: credits.trim(), grade })), before, after };
+      courses: done.map(({ id, whatIf, ...c }) => ({ ...c, name: c.name.trim(), credits: c.credits.trim(), cid: id })), before, after };
     const ids = new Set(done.map((x) => x.id)), was = state.courses;
     state.courses = was.filter((x) => !ids.has(x.id));
-    state.semesters.push(rec); state.prior = { ...after }; whatIfOn = false;
+    state.semesters.push(rec); state.prior = { ...after }; whatIfOn = false; openClass = null;
+    const ends = meets.map((b) => [b, b.until]), never = meets.filter((b) => b.date > t);
+    for (const b of meets) b.until = t;
+    state.blocks = state.blocks.filter((b) => !never.includes(b));
     toast(`${rec.name} is closed out.`, { label: 'Undo', run: () => {
-      state.semesters = state.semesters.filter((x) => x.id !== rec.id); state.prior = { ...before }; state.courses = [...done, ...state.courses]; commit();
+      state.semesters = state.semesters.filter((x) => x.id !== rec.id); state.prior = { ...before }; state.courses = [...done, ...state.courses];
+      for (const [b, until] of ends) { const now = find('blocks', b.id); (now || b).until = until; if (!now) state.blocks.push(b); }
+      commit();
     } }, 15000);
   });
 }
@@ -2415,7 +2808,7 @@ const pastSemesters = () => [...state.semesters].sort((a, b) => b.ended.localeCo
 const canReopen = (x) => pastSemesters()[0] === x && x.after.gpa === state.prior.gpa && x.after.credits === state.prior.credits;
 function reopenSemester(x) {
   if (!x || !canReopen(x)) return;
-  const back = x.courses.map((c) => ({ id: uid(), ...c })), ids = new Set(back.map((c) => c.id));
+  const back = x.courses.map(({ cid, ...c }) => ({ ...c, id: cid && !find('courses', cid) ? cid : uid() })), ids = new Set(back.map((c) => c.id));
   state.semesters = state.semesters.filter((y) => y.id !== x.id); state.prior = { ...x.before }; state.courses = [...back, ...state.courses];
   commit();
   toast(`Reopened ${x.name}.`, { label: 'Undo', run: () => { state.courses = state.courses.filter((c) => !ids.has(c.id)); state.semesters.push(x); state.prior = { ...x.after }; commit(); } });
@@ -2437,6 +2830,7 @@ function cumulative(guess) {
   return { value: (before * hours + (now ? g.value * g.credits : 0)) / credits, credits, before, now };
 }
 function renderCumulative() {
+  renderGoal();
   for (const el of document.querySelectorAll('#prior [data-k]')) if (document.activeElement !== el) { const v = state.prior[el.dataset.k]; el.value = v.length > 4 && el.dataset.k === 'gpa' ? (+v).toFixed(2) : v; }
   const c = cumulative(whatIfOn), shown = c ? Math.min(4, c.value) : 0;
   countUp($('#cum-value'), c ? c.value : 0, (v) => (c ? v.toFixed(2) : '–'), 900);
@@ -2449,16 +2843,42 @@ function renderCumulative() {
     : `${diff > 0 ? `Up ${diff.toFixed(2)}` : diff < 0 ? `Down ${Math.abs(diff).toFixed(2)}` : 'No change'} from ${c.before.toFixed(2)} after this semester, on ${+c.credits.toFixed(1)} credits.`;
 }
 
+/* The average it takes to reach the goal, counting grades you already have. */
+function renderGoal() {
+  for (const el of document.querySelectorAll('#goal [data-goal]')) if (document.activeElement !== el) el.value = state.goal ? state.goal[el.dataset.goal] : '';
+  $('#goal-note').innerHTML = goalText();
+}
+function goalText() {
+  const { gpa: want, credits: by } = state.goal || { gpa: '', credits: '' }, goal = parseFloat(want);
+  if (!(goal > 0)) return '<span class="text-muted">Enter a goal, like a scholarship minimum, to see what it takes.</span>';
+  if (goal > 4) return 'A 4.00 is the most this scale allows. Enter a goal of 4.00 or less.';
+  const g = gpa(whatIfOn), c = cumulative(whatIfOn);
+  if (!c && (parseFloat(state.prior.gpa) > 0 || parseFloat(state.prior.credits) > 0)) return 'Fill in both your GPA and your credit hours from before this semester first.';
+  const have = c ? c.credits : g.credits, value = (c ? c.value : g.value) ?? 0, num = (n) => +n.toFixed(1);
+  const open = state.courses.reduce((n, x) => n + (((whatIfOn && x.whatIf) || x.grade) === '' && parseFloat(x.credits) > 0 ? parseFloat(x.credits) : 0), 0);
+  const later = parseFloat(by) > 0, total = later ? parseFloat(by) : have + open, left = total - have;
+  if (left < 0.01) {
+    if (later) return `You already have ${num(have)} credits. Enter a larger total.`;
+    if (!have) return 'Add this semester’s classes with their credit hours, or enter a credit total.';
+    return value >= goal - 1e-9 ? `You’re there, with a <b>${value.toFixed(2)}</b>.` : `You’re at <b>${value.toFixed(2)}</b> with nothing left to grade. Enter a credit total to see what it takes from here.`;
+  }
+  const need = (goal * total - value * have) / left, where = later ? `your next ${num(left)} credits` : `your ${num(left)} ungraded credits`;
+  if (need > 4 + 1e-9) return `It’s out of reach by then. All A’s in ${where} would bring you to <b>${(Math.floor(((value * have + 4 * left) / total) * 100 + 1e-6) / 100).toFixed(2)}</b>.`;
+  if (need <= 0) return `You’re set. Nothing in ${where} can pull you below it.`;
+  const letter = Object.entries(GRADES).filter(([k]) => k !== 'A+').reduce((a, b) => (Math.abs(b[1] - need) < Math.abs(a[1] - need) ? b : a))[0];
+  return `${have && value >= goal ? 'You’re above it now. To stay there' : 'To get there'}, you need a <b>${(Math.ceil(need * 100 - 1e-6) / 100).toFixed(2)}</b> average in ${where}. That’s about ${/^[AF]/.test(letter) ? 'an' : 'a'} ${letter}.`;
+}
+
 /* Switching tabs: the open section slides away, a scan line crosses, the next one assembles. */
 let switching = null;
-function goTo(view) {
-  if (view === state.view && !switching) return;
+function goTo(view, cls = null) {
+  if (view === state.view && !switching) { if (openClass && view === 'school') ACT['close-class'](); return; }
   const from = $('#v-' + state.view), dir = VIEWS.indexOf(view) >= VIEWS.indexOf(state.view) ? 1 : -1;
   document.body.style.setProperty('--dir', dir);
   const go = () => {
     switching = null;
     document.querySelectorAll('main > section.leave').forEach((s) => s.classList.remove('leave'));
-    state.view = view;
+    state.view = view; openClass = cls;
     if (view === 'bills') billMonth = today().slice(0, 7);
     if (view === 'schedule') week = weekStart(today());
     commit(); scrollTo(0, 0);
