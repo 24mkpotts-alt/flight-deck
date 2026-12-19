@@ -28,13 +28,14 @@
      Colors follow cockpit rules: amber is caution, red is warning. */
   :root {
     color-scheme: light;
-    --panel: #BCC9D2;  --panel-ink: #14202A; --panel-muted: #364651; --bezel: #8496A3;
-    --screen: #FAFCFC; --well: #E8EEF2;      --line: #CFD9DF;
-    --ink: #14202A;    --muted: #4C5D69;     --cap: #E6ECF0;
-    --danger: #BC2418;
-    --home: #14202A; --school: #00667E; --shift: #9A2393; --study: #1A7338; --bills: #8A5200;
+    --panel: #E6F2F8;  --panel-ink: #0B2E42; --panel-muted: #3C5F72; --bezel: #A9C9D8;
+    --screen: #FFFFFF; --well: #E9F4F9;      --line: #D3E5ED;
+    --ink: #0B2E42;    --muted: #4A6B7C;     --cap: #F7FCFE;
+    --danger: #C42B1C;
+    --home: #005A87; --school: #00779C; --shift: #AE2BA3; --study: #0A7D45; --bills: #A15800;
     --on: #FFFFFF;
-    --frame: #93A8B6; --hud: #00667E; --glow: transparent; --sheen: transparent; --haze: rgb(255 255 255 / .35); --grid: rgb(20 32 42 / .05); --radar: rgb(0 102 126 / .12);
+    --frame: #B5D6E4; --hud: #00779C; --glow: rgb(0 130 180 / .42); --sheen: rgb(0 160 215 / .06); --haze: rgb(120 212 250 / .5); --grid: rgb(0 110 155 / .06); --radar: rgb(0 150 205 / .16);
+    --tint: 9%; --tint-alert: 10%;
   }
   .dark {
     color-scheme: dark;
@@ -42,6 +43,7 @@
     --screen: #081620; --well: #0F2332;      --line: #1D3546;
     --ink: #E4F6FF;    --muted: #93B5C4;     --cap: #0B1C28;
     --frame: #1F4A5E; --hud: #5FE3FF; --glow: rgb(95 227 255 / .45); --sheen: rgb(95 227 255 / .06); --haze: rgb(40 150 200 / .22); --grid: rgb(95 227 255 / .05); --radar: rgb(95 227 255 / .14);
+    --tint: 16%; --tint-alert: 18%;
     --danger: #FF7B6E;
     --home: #E9EFF2; --school: #4FD8EB; --shift: #F08BE8; --study: #5CE08F; --bills: #FFB52E;
     --on: #04101A;
@@ -51,7 +53,7 @@
   [data-view="schedule"] { --c: var(--shift); }
   [data-view="focus"]    { --c: var(--study); }
   [data-view="bills"]    { --c: var(--bills); }
-  body { --c-soft: color-mix(in srgb, var(--c) 16%, var(--screen)); --danger-soft: color-mix(in srgb, var(--danger) 18%, var(--screen)); --bills-soft: color-mix(in srgb, var(--bills) 18%, var(--screen)); }
+  body { --c-soft: color-mix(in srgb, var(--c) var(--tint), var(--screen)); --danger-soft: color-mix(in srgb, var(--danger) var(--tint-alert), var(--screen)); --bills-soft: color-mix(in srgb, var(--bills) var(--tint-alert), var(--screen)); }
 </style>
 
 <style type="text/tailwindcss">
@@ -198,6 +200,11 @@
   @keyframes ping { from { transform: scale(.6); opacity: .9; } to { transform: scale(3.2); opacity: 0; } }
   @keyframes radar { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
+  :root:not(.dark) .glow { text-shadow: 0 2px 18px color-mix(in srgb, currentColor 32%, transparent); }
+  :root:not(.dark) .du { box-shadow: 0 1px 2px rgb(8 70 105 / .05), 0 18px 36px -22px var(--glow), inset 0 1px 0 var(--sheen); }
+  :root:not(.dark) .key[aria-current="page"] { background: color-mix(in srgb, var(--lamp) 10%, var(--screen)); border-color: color-mix(in srgb, var(--lamp) 45%, var(--screen)); }
+  :root:not(.dark) .key[aria-current="page"] .lamp { box-shadow: 0 0 9px color-mix(in srgb, var(--lamp) 55%, transparent); }
+  :root:not(.dark) .gauge :is(.needle, .sweep) { filter: drop-shadow(0 1px 5px color-mix(in srgb, currentColor 35%, transparent)); }
   .dark .glow { text-shadow: 0 0 22px color-mix(in srgb, currentColor 50%, transparent); }
   .today { animation: beacon 2.8s ease-out infinite; }
   @keyframes beacon { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 70%, transparent); } 70%, to { box-shadow: 0 0 0 9px transparent; } }
@@ -1505,7 +1512,7 @@ function renderTheme() {
   renderSyncButton();
   const dark = state.theme !== 'light';
   document.documentElement.classList.toggle('dark', dark);
-  $('meta[name="theme-color"]').content = dark ? '#050D14' : '#BCC9D2';
+  $('meta[name="theme-color"]').content = dark ? '#050D14' : '#E6F2F8';
   const label = dark ? 'Light mode' : 'Dark mode';
   document.querySelectorAll('[data-theme-btn]').forEach((b) => {
     b.setAttribute('aria-label', label);
