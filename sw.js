@@ -1,9 +1,9 @@
 /* Lets Flight deck open without internet. It keeps the page itself plus the fonts, styles and
    sign-in code it loads. Planner data never passes through here: that lives in localStorage
    and Firebase. Change the number in CACHE if a file listed below changes but keeps its name. */
-const CACHE = 'flight-deck-1';
+const CACHE = 'flight-deck-2';
 const HOME = new URL('./', self.location).href;
-const OWN = ['app.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'].map((f) => new URL(f, HOME).href);
+const OWN = ['app.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'campus-data.js?v=1', 'campus.js?v=1'].map((f) => new URL(f, HOME).href);
 const CDN = [
   'https://cdn.jsdelivr.net/npm/@fontsource-variable/oxanium@5.3.1/index.css',
   'https://cdn.jsdelivr.net/npm/@fontsource/b612@5.3.1/400.css',
@@ -49,5 +49,5 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url), path = u.origin + u.pathname;
   if (e.request.mode === 'navigate') { if (path === HOME || path === HOME + 'index.html') e.respondWith(page(e)); return; }
-  if (isPinned(u) || OWN.includes(path)) e.respondWith(kept(e));
+  if (isPinned(u) || OWN.includes(u.href)) e.respondWith(kept(e));
 });

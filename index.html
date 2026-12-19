@@ -52,6 +52,7 @@
   [data-view="home"], [data-view="settings"] { --c: var(--home); }
   [data-view="school"]   { --c: var(--school); }
   [data-view="schedule"] { --c: var(--shift); }
+  [data-view="map"]      { --c: var(--school); }
   [data-view="focus"]    { --c: var(--study); }
   [data-view="bills"]    { --c: var(--bills); }
   body { --c-soft: color-mix(in srgb, var(--c) var(--tint), var(--screen)); --danger-soft: color-mix(in srgb, var(--danger) var(--tint-alert), var(--screen)); --bills-soft: color-mix(in srgb, var(--bills) var(--tint-alert), var(--screen)); }
@@ -139,6 +140,11 @@
   .track b { position: absolute; top: 4px; bottom: 4px; border-radius: 3px; min-width: 4px; }
   .track .now { width: 2px; background: var(--ink); top: -3px; bottom: -3px; }
   svg text { font-family: "B612", sans-serif; }
+  /* Campus map */
+  .map-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--frame); background: var(--screen); color: var(--ink); }
+  .map-btn:hover { background: var(--well); }
+  .map-tag { position: absolute; left: 0; top: 0; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--line); background: var(--screen); color: var(--muted); font-size: 11px; line-height: 1.5; white-space: nowrap; }
+  .map-tag.stop { border-color: var(--hud); color: var(--ink); font-size: 13px; font-weight: 700; z-index: 1; box-shadow: 0 0 12px -2px var(--glow); }
   svg .digits { font-weight: 700; font-variant-numeric: tabular-nums; }
   /* ---------- Heads-up display ---------- */
   @property --l { syntax: "<length>"; inherits: false; initial-value: 14px; }
@@ -306,6 +312,10 @@
   <defs>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4 20 7.500 8.500 19 4 20z M14 6.500 17.500 10"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-turn" viewBox="0 0 24 24"><path d="M19.5 12a7.500 7.500 0 1 1-2.200-5.300L20 9.500M20 4.500v5h-5"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 5 4 7v12.500l5-2 6 2 5-2V5l-5 2-6-2zM9 5v12.500M15 7v12.500"/></symbol>
     <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
     <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
@@ -324,6 +334,7 @@
     <span class="display text-lg font-bold">Flight deck</span>
     <span class="flex">
       <button class="inline-grid size-11 place-items-center" data-act="theme" data-theme-btn><svg class="ico size-5"><use href="#i-moon"/></svg></button>
+      <button class="inline-grid size-11 place-items-center rounded-lg aria-[current=page]:bg-[var(--cap)]" data-go="map" data-map-link aria-label="Campus map"><svg class="ico size-5"><use href="#i-map"/></svg></button>
       <button class="inline-grid size-11 place-items-center rounded-lg aria-[current=page]:bg-[var(--cap)]" data-go="settings" aria-label="Settings"><svg class="ico size-5"><use href="#i-settings"/></svg></button>
     </span>
   </header>
@@ -334,6 +345,7 @@
       <button class="key" style="--lamp:var(--home)" data-go="home"><span class="lamp"></span>Overview</button>
       <button class="key" style="--lamp:var(--school)" data-go="school"><span class="lamp"></span>School</button>
       <button class="key" style="--lamp:var(--shift)" data-go="schedule"><span class="lamp"></span>Schedule</button>
+      <button class="key hidden lg:flex" style="--lamp:var(--hud)" data-go="map" data-map-link><span class="lamp"></span>Campus map</button>
       <button class="key" style="--lamp:var(--study)" data-go="focus"><span class="lamp"></span><span id="focus-tab"></span></button>
       <button class="key" style="--lamp:var(--bills)" data-go="bills"><span class="lamp"></span>Money</button>
       <button class="key hidden lg:flex" style="--lamp:var(--home)" data-go="settings"><span class="lamp"></span>Settings</button>
@@ -481,7 +493,8 @@
             </div>
           </div>
           <p id="week-total" class="mt-2 text-sm text-muted"></p>
-          <div id="week-rows" class="mt-3"></div>
+          <button class="quiet" data-go="map" data-map-link>See walk times on the campus map</button>
+          <div id="week-rows" class="mt-1"></div>
         </div>
         <div class="du">
           <h2 class="title">Reminders</h2>
@@ -502,6 +515,56 @@
     </section>
 
     <!-- FOCUS -->
+    <!-- CAMPUS MAP -->
+    <section id="v-map" aria-labelledby="h-map" hidden>
+      <h1 id="h-map" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink lg:pt-0 lg:text-3xl">Campus map</h1>
+      <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] lg:gap-4">
+        <div class="du !p-1.5 lg:sticky lg:top-7">
+          <div id="map-box" class="relative h-[54dvh] min-h-80 overflow-hidden rounded bg-well lg:h-[calc(100dvh-7.5rem)]">
+            <canvas id="map-canvas" tabindex="0" class="absolute inset-0 size-full cursor-grab touch-none active:cursor-grabbing" role="img" aria-label="3D map of campus. Arrow keys move it, plus and minus zoom, and Shift with the arrow keys turns it. Every walk is also listed as text on this page."></canvas>
+            <div id="map-labels" class="pointer-events-none absolute inset-0 isolate overflow-hidden" aria-hidden="true"></div>
+            <div id="map-buttons" class="absolute right-2 top-2 flex flex-col gap-1.5" hidden>
+              <button class="map-btn" data-act="map-in" aria-label="Zoom in"><svg class="ico size-5"><use href="#i-plus"/></svg></button>
+              <button class="map-btn" data-act="map-out" aria-label="Zoom out"><svg class="ico size-5"><use href="#i-minus"/></svg></button>
+              <button class="map-btn" data-act="map-turn" aria-label="Turn the map"><svg class="ico size-5"><use href="#i-turn"/></svg></button>
+              <button class="map-btn" data-act="map-all" aria-label="Show the whole campus"><svg class="ico size-5"><use href="#i-fit"/></svg></button>
+            </div>
+            <div id="map-wait" class="absolute inset-0 grid place-items-center p-6 text-center text-muted"></div>
+            <div id="map-info" class="absolute inset-x-2 bottom-2 flex items-center gap-3 rounded-lg border border-[var(--frame)] bg-sheet py-2 pl-4 pr-1 sm:right-auto sm:max-w-md" role="status" hidden></div>
+          </div>
+          <p class="px-2 pb-1 pt-2 text-xs text-muted">Drag to move, pinch or scroll to zoom, and use two fingers or a right-drag to turn. Tap a building to walk there. Map data © <a class="underline" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
+        </div>
+        <div class="min-w-0 space-y-3 lg:space-y-4">
+          <div class="du">
+            <div class="flex items-center justify-between gap-2">
+              <h2 id="map-day" class="title min-w-0" aria-live="polite"></h2>
+              <div id="map-days" class="-mr-2 flex shrink-0">
+                <button class="icon-btn" data-act="map-prev" aria-label="Earlier class day"><svg class="ico size-5"><use href="#i-left"/></svg></button>
+                <button class="icon-btn" data-act="map-next" aria-label="Later class day"><svg class="ico size-5"><use href="#i-right"/></svg></button>
+              </div>
+            </div>
+            <label class="mt-1 block"><span class="mb-1 block text-sm text-muted">My garage</span><select id="map-garage" class="field"></select></label>
+            <div id="map-legs" class="mt-3"></div>
+          </div>
+          <div class="du">
+            <h2 class="title">Between any two places</h2>
+            <div class="mt-1 space-y-3">
+              <label class="block"><span class="mb-1 block text-sm text-muted">From</span><select id="map-from" class="field"></select></label>
+              <label class="block"><span class="mb-1 block text-sm text-muted">To</span><select id="map-to" class="field"></select></label>
+            </div>
+            <p id="map-pair" class="mt-3" aria-live="polite"></p>
+          </div>
+          <div class="du" id="map-rooms-card"><h2 class="title">Class buildings</h2><div id="map-rooms" class="mt-1 space-y-3"></div></div>
+          <div class="du">
+            <h2 class="title">Walking</h2>
+            <label class="mt-1 block"><span class="mb-1 block text-sm text-muted">My pace</span><select id="map-pace" class="field"><option value="slow">Relaxed</option><option value="normal">Average</option><option value="fast">Fast</option></select></label>
+            <label class="mt-2 flex min-h-11 items-center gap-3"><input id="map-stairs" type="checkbox" class="check">Avoid outdoor stairs</label>
+            <p class="mt-2 text-sm text-muted">Times are estimates from door to door. They don’t count hills, waiting for lights, or getting to your room, so allow a few more minutes.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="v-focus" aria-labelledby="h-focus" hidden>
       <h1 id="h-focus" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink lg:pt-0 lg:text-3xl">Focus</h1>
       <div class="grid items-start gap-3 lg:grid-cols-2 lg:gap-4">
@@ -702,7 +765,7 @@ function when(s) {
 const GRADES = { 'A+': 4, 'A': 4, 'A-': 3.7, 'B+': 3.3, 'B': 3, 'B-': 2.7, 'C+': 2.3, 'C': 2, 'C-': 1.7, 'D+': 1.3, 'D': 1, 'D-': 0.7, 'F': 0 };
 const canParse = (u) => { try { new URL(u); return true; } catch (e) { return false; } };
 const isLink = (u) => typeof u === 'string' && /^https:\/\/[^\s/]+/.test(u) && canParse(u);
-const VIEWS = ['home', 'school', 'schedule', 'focus', 'bills', 'settings'];
+const VIEWS = ['home', 'school', 'schedule', 'map', 'focus', 'bills', 'settings'];
 /* Belongs to this device or this sign-in, so it stays out of backups and sync. */
 const DEVICE = ['view', 'timer', 'base', 'account', 'signedIn', 'askSignIn', 'guest', 'motion', 'startup'];
 const keepDevice = (to, from) => { for (const k of DEVICE) to[k] = from[k]; return to; };
@@ -723,6 +786,8 @@ function clean(raw) {
   const amount = (v, max) => { const s = text(v, 14); return s === '' || (Number.isFinite(+s) && +s >= 0 && +s <= max) ? s : ''; };
   const pr = raw.prior && typeof raw.prior === 'object' ? raw.prior : {}, py = raw.pay && typeof raw.pay === 'object' ? raw.pay : {};
   const go = raw.goal && typeof raw.goal === 'object' ? raw.goal : {}, goal = { gpa: amount(go.gpa, 4), credits: amount(go.credits, 999) };
+  const spot = (v) => (typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : undefined), cm = raw.campus && typeof raw.campus === 'object' ? raw.campus : {};
+  const campus = { garage: spot(cm.garage), pace: ['slow', 'fast'].includes(cm.pace) ? cm.pace : undefined, noStairs: cm.noStairs === true || undefined };
   const details = (c) => ({ prof: text(c.prof, 80) || undefined, email: text(c.email, 120) || undefined, office: text(c.office, 160) || undefined, link: isLink(c.link) ? c.link : undefined, aka: text(c.aka, 80) || undefined, notes: text(c.notes, 2000) || undefined });
   const gpaPair = (v) => ({ gpa: amount(v && v.gpa, 4.33), credits: amount(v && v.credits, 999) });
   const seen = new Set();
@@ -744,11 +809,12 @@ function clean(raw) {
       .map((a) => ({ id: id(a.id), title: text(a.title), course: text(a.course, 80), due: a.due, time: isTime(a.time) ? a.time : null, done: a.done === true,
         exam: a.exam === true || undefined, room: text(a.room, 60) || undefined, study: +a.study > 0 && +a.study <= 200 ? +a.study : undefined, canvasId: text(a.canvasId) || null, link: isLink(a.link) ? a.link : null })),
     blocks: list(raw.blocks).filter((b) => text(b.title) && isDate(b.date) && isTime(b.start) && isTime(b.end) && b.start !== b.end)
-      .map((b) => ({ id: id(b.id), kind: ['study', 'class'].includes(b.kind) ? b.kind : 'shift', course: text(b.course, 40) || undefined, room: text(b.room, 60) || undefined, title: text(b.title, 120), date: b.date, start: b.start, end: b.end, weekly: b.weekly === true, until: isDate(b.until) ? b.until : null,
+      .map((b) => ({ id: id(b.id), kind: ['study', 'class'].includes(b.kind) ? b.kind : 'shift', course: text(b.course, 40) || undefined, room: text(b.room, 60) || undefined, place: spot(b.place), title: text(b.title, 120), date: b.date, start: b.start, end: b.end, weekly: b.weekly === true, until: isDate(b.until) ? b.until : null,
         skip: Array.isArray(b.skip) ? b.skip.filter(isDate) : [], remind: [0, 10, 30, 60, 120].includes(b.remind) ? b.remind : null, for: text(b.for, 40) || null })),
     remind: { days: [0, 1, 2, 3, 7].includes(rem.days) ? rem.days : null, time: isTime(rem.time) ? rem.time : '18:00' },
     prior: { gpa: amount(pr.gpa, 4.33), credits: amount(pr.credits, 999) },
     goal: goal.gpa || goal.credits ? goal : undefined,
+    campus: campus.garage || campus.pace || campus.noStairs ? campus : undefined, /* the campus map's settings */
     pay: { mode: py.mode === 'salary' ? 'salary' : 'hourly', rate: amount(py.rate, 10000), hours: amount(py.hours, 400), ot: amount(py.ot, 400), salary: amount(py.salary, 1e8),
       freq: ['weekly', 'biweekly', 'semimonthly', 'monthly'].includes(py.freq) ? py.freq : 'biweekly', status: ['single', 'mfj', 'hoh'].includes(py.status) ? py.status : 'single',
       st: ['IN', 'OH', 'none', 'other'].includes(py.st) ? py.st : 'IN', stRate: amount(py.stRate, 20), local: amount(py.local, 10), pretax: amount(py.pretax, 1e6), start: isDate(py.start) ? py.start : undefined },
@@ -839,7 +905,7 @@ function hash(v) {
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (b >>> 0).toString(36) + (a >>> 0).toString(36);
 }
-const settingsOf = ({ remind, prior, pay, goal }) => ({ remind, prior, pay, goal });
+const settingsOf = ({ remind, prior, pay, goal, campus }) => ({ remind, prior, pay, goal, campus });
 function localDocs() {
   const docs = new Map([['settings', settingsOf(state)]]);
   for (const l of LISTS) for (const x of state[l]) docs.set(`${l}.${x.id}`, x);
@@ -1240,6 +1306,7 @@ function blockForm(kind, b, day, forId) {
     if (!f.title.trim()) return false;
     if (f.start === f.end) { const e = $('#dlg-error'); e.textContent = 'The start and end are the same time. Change one of them.'; e.hidden = false; return false; }
     const next = { kind, title: f.title.trim(), date: f.date, start: f.start, end: f.end, weekly: !!f.weekly, until: b ? b.until : null, skip: b ? [...b.skip] : [], remind: f.remind === '' ? null : +f.remind, for: f.for || null, course: b ? b.course : undefined, room: (f.room || '').trim() || undefined };
+    next.place = b && b.room === next.room ? b.place : undefined;
     if (next.until && next.until < next.date) next.until = null;
     if (b && b.weekly && day > b.date) { b.until = addDays(day, -1); state.blocks.push({ id: uid(), ...next }); }
     else if (b) Object.assign(b, next);
@@ -1316,7 +1383,9 @@ function classTimeForm(c, group, date) {
     const left = [...(group || [])];
     for (const day of dates) {
       const i = left.findIndex((b) => toDate(b.date).getDay() === toDate(day).getDay()), b = i < 0 ? { id: uid(), kind: 'class', skip: [], for: null } : left.splice(i, 1)[0];
-      Object.assign(b, { course: course.id, title: titleOf(course), room: f.room.trim() || undefined, date: day, start: f.start, end: f.end, weekly: true, until: f.until || null, remind: f.remind === '' ? null : +f.remind });
+      const room = f.room.trim() || undefined;
+      b.place = group && group[0].room === room ? group[0].place : undefined;
+      Object.assign(b, { course: course.id, title: titleOf(course), room, date: day, start: f.start, end: f.end, weekly: true, until: f.until || null, remind: f.remind === '' ? null : +f.remind });
       if (i < 0) state.blocks.push(b);
     }
     state.blocks = state.blocks.filter((b) => !left.includes(b));
@@ -1403,6 +1472,7 @@ function renderClassPage(c) {
   $('#class-page').innerHTML = `<div class="min-w-0 space-y-3 lg:space-y-4">
     <div class="du"><div class="flex items-center justify-between gap-3"><h2 class="title">Class times</h2><button class="btn-line" data-act="add-meeting" data-id="${c.id}">${icon('plus')}Add</button></div>
       ${o ? `<p class="nums">Next class: <b>${startsText(o)}</b></p>` : ''}
+      ${o && hasMap ? `<button class="quiet" data-act="map-day" data-day="${o.day}">See the walk on the campus map</button>` : ''}
       ${times.length ? `<ul class="mt-1">${times.map((g) => {
         const b = g[0], from = g.map((x) => x.date).sort()[0], until = b.until;
         return `<li class="row"><i class="mk class" style="--k:var(--class)"></i><span class="min-w-0 flex-1 [overflow-wrap:anywhere]"><b>${b.weekly ? g.map((x) => dayName(toDate(x.date).getDay())).join(', ') : when(b.date)}</b>
@@ -1864,6 +1934,164 @@ function renderAppCard() {
     : 'Open this page on your phone, then go to Settings, Phone app to put it on your home screen.';
 }
 
+/* ============================================================
+   Campus map. campus.js draws it and finds the routes, using the
+   buildings and footpaths in campus-data.js. Both load the first
+   time the map is opened. They aren't on claude.ai, so the map is
+   hidden there. A class time's building is `place` if you picked
+   one, or else it's worked out from the room.
+   ============================================================ */
+const hasMap = !published;
+const CAMPUS_FILES = ['campus-data.js?v=1', 'campus.js?v=1'];
+let campusLoad = null, mapScene, mapTheme = null, mapDay = null, mapPick = null, mapShown = ''; /* mapPick: { leg } or { from, to } */
+function loadCampus() {
+  if (!campusLoad) campusLoad = (async () => {
+    for (const src of CAMPUS_FILES) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.append(s); });
+  })().catch((e) => { campusLoad = null; throw e; });
+  return campusLoad;
+}
+const placeOf = (b) => (b.place === 'off' ? null : window.Campus.byId[b.place] ? b.place : window.Campus.guess(b.room));
+const placeName = (id) => window.Campus.byId[id].name;
+const garage = () => (state.campus && window.Campus.byId[state.campus.garage] ? state.campus.garage : null);
+const walk = (a, b) => window.Campus.route(a, b, { pace: state.campus?.pace, noStairs: state.campus?.noStairs });
+const walkMins = (r) => (r.secs < 20 ? 0 : Math.ceil(r.secs / 60));
+const walkText = (r) => (walkMins(r) ? `${walkMins(r)} min` : 'Next door');
+const walkDetail = (r) => (walkMins(r) ? `${r.meters < 160 ? `${Math.max(50, Math.round((r.meters * 3.281) / 50) * 50)} feet` : `${(r.meters / 1609).toFixed(r.meters < 1600 ? 2 : 1)} miles`}${r.stairs ? ', with outdoor stairs' : ''}` : 'The buildings share a door or wall');
+const clockAt = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const classesOn = (day) => blocksOn(day, state.blocks.filter((b) => b.kind === 'class'));
+function classDay(from, dir) { for (let i = 0, d = from; i < 130; i++, d = addDays(d, dir)) if (classesOn(d).length) return d; return null; }
+function setCampus(change) {
+  const c = { ...state.campus, ...change };
+  state.campus = c.garage || c.pace || c.noStairs ? { garage: c.garage || undefined, pace: c.pace || undefined, noStairs: c.noStairs || undefined } : undefined;
+  commit();
+}
+
+/* The day's walks: garage to the first class, class to class, and back to the garage. */
+function dayWalks(day) {
+  const list = classesOn(day).map((o) => ({ o, id: placeOf(o.b) })), g = garage();
+  if (!list.length) return [];
+  const stops = [...(g ? [{ id: g }] : []), ...list, ...(g ? [{ id: g }] : [])];
+  return stops.slice(1).map((b, i) => { const a = stops[i]; return { from: a, to: b, r: a.id && b.id ? walk(a.id, b.id) : null }; });
+}
+function legText({ from, to, r }) {
+  const missing = !from.id ? from : !to.id ? to : null, m = r ? walkMins(r) : 0;
+  if (missing) return { title: `${from.o ? esc(from.o.b.title) : 'Garage'} to ${to.o ? esc(to.o.b.title) : 'garage'}`, note: `Choose a building for ${esc(missing.o.b.title)} below to time this walk.` };
+  const title = r ? `${esc(placeName(from.id))} to ${esc(placeName(to.id))}` : `Stay in ${esc(placeName(to.id))}`;
+  if (!from.o) return { title, note: `Leave by ${clockAt(to.o.from - m * 60000)} for ${esc(to.o.b.title)} at ${clockAt(to.o.from)}.` };
+  if (!to.o) return { title, note: `${esc(from.o.b.title)} ends at ${clockAt(from.o.to)}, so you’re back by ${clockAt(from.o.to + m * 60000)}.` };
+  const gap = Math.round((to.o.from - from.o.to) / 60000);
+  return { title, note: gap < 0 ? `${esc(to.o.b.title)} starts before ${esc(from.o.b.title)} ends.` : `${hours(gap * 60000)} between ${esc(from.o.b.title)} and ${esc(to.o.b.title)}.`,
+    warn: gap < 0 || !r ? '' : m > gap ? 'The walk takes longer than that.' : gap - m < 3 ? 'That’s cutting it close.' : '' };
+}
+
+function fillPlaces(sel, none, kinds) {
+  const groups = { garage: 'Garages', class: 'Classroom buildings', other: 'Student life and athletics', housing: 'Residence halls' };
+  sel.innerHTML = none.map(([v, t]) => `<option value="${v}">${t}</option>`).join('') + kinds.map((k) => `<optgroup label="${groups[k]}">${window.Campus.places.filter((p) => p.kind === k).sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</optgroup>`).join('');
+}
+function renderMap() {
+  const on = hasMap && state.view === 'map';
+  if (mapScene) mapScene.run(on && !walled());
+  if (!on) return;
+  if (!window.Campus || !window.Campus.places) {
+    $('#map-wait').innerHTML = 'Loading the map…'; $('#map-wait').hidden = false;
+    loadCampus().then(() => { if (state.view === 'map') render(); }, () => { $('#map-wait').innerHTML = '<div><p>The map didn’t load. Check your internet connection.</p><button class="btn-line mt-4" data-act="map-retry">Try again</button></div>'; });
+    return;
+  }
+  if (!$('#map-garage').options.length) {
+    fillPlaces($('#map-garage'), [['', 'Choose your garage']], ['garage', 'housing']);
+    for (const id of ['#map-from', '#map-to']) fillPlaces($(id), [['', 'Choose a place']], ['garage', 'class', 'other', 'housing']);
+  }
+  if (mapScene === undefined) {
+    try { mapScene = window.Campus.scene({ box: $('#map-box'), canvas: $('#map-canvas'), labels: $('#map-labels'), calm: () => calm, onPick: pickPlace }); } catch (e) { console.error(e); mapScene = null; }
+    mapTheme = state.theme;
+    if (mapScene) mapScene.run(!walled());
+  }
+  $('#map-wait').hidden = !!mapScene; $('#map-buttons').hidden = !mapScene;
+  if (!mapScene) $('#map-wait').textContent = 'This browser can’t draw the 3D map. The walk times on this page still work.';
+
+  const t = today(), g = garage();
+  if (!mapDay || !classesOn(mapDay).length) {
+    const o = blocksFrom(t, 130, state.blocks.filter((b) => b.kind === 'class')).find((x) => x.to > Date.now());
+    mapDay = o ? o.day : classDay(t, -1);
+  }
+  const legs = mapDay ? dayWalks(mapDay) : [];
+  if (mapPick && mapPick.leg >= legs.length) mapPick = null;
+  $('#map-garage').value = g || '';
+  $('#map-pace').value = state.campus?.pace || 'normal'; $('#map-stairs').checked = !!state.campus?.noStairs;
+  $('#map-day').textContent = mapDay ? (mapDay === t ? 'Today' : fmt(mapDay, { weekday: 'long', month: 'short', day: 'numeric' })) : 'Your walks';
+  $('#map-days').hidden = !mapDay;
+  if (mapDay) { $('[data-act="map-prev"]').disabled = !classDay(addDays(mapDay, -1), -1); $('[data-act="map-next"]').disabled = !classDay(addDays(mapDay, 1), 1); }
+  $('#map-legs').innerHTML = !mapDay ? `<p class="text-muted">Add your class times, with rooms, and your walks for each day will show here.</p><button class="btn-line mt-3" data-act="add-class-time">${icon('plus')}Add class times</button>`
+    : `${g ? '' : '<p class="pb-2 text-muted">Choose where you park to time the walk in and back.</p>'}${legs.length ? `<ol>${legs.map((l, i) => {
+      const x = legText(l), inner = `<span class="min-w-0 flex-1 [overflow-wrap:anywhere]"><span class="block font-bold">${x.title}</span><span class="nums block text-sm text-muted">${x.note}</span>${x.warn ? `<span class="block text-sm font-bold text-bills">${x.warn}</span>` : ''}</span>`;
+      return `<li>${l.r ? `<button id="leg-${i}" class="row w-full rounded-sm px-2 text-left hover:bg-well aria-pressed:bg-c-soft" data-act="map-leg" data-id="${i}" aria-pressed="${mapPick?.leg === i}">${inner}<b class="display nums shrink-0 text-lg ${x.warn ? 'text-bills' : 'text-c'}">${walkText(l.r)}</b></button>` : `<div class="row px-2">${inner}</div>`}</li>`;
+    }).join('')}</ol>` : g ? '' : '<p class="text-muted">There’s one class this day.</p>'}`;
+
+  const pair = mapPick && mapPick.leg === undefined ? mapPick : null, pr = pair && pair.from && pair.to ? walk(pair.from, pair.to) : null;
+  $('#map-from').value = pair?.from || ''; $('#map-to').value = pair?.to || '';
+  $('#map-pair').innerHTML = pr ? `<b class="display nums text-2xl text-c">${walkText(pr)}</b><span class="block text-sm text-muted">${walkDetail(pr)}.</span>` : pair?.from && pair.from === pair.to ? 'Those are the same building.' : '';
+  renderMapRooms();
+
+  /* What's drawn: one walk if you've picked one, or else the whole day. */
+  const one = pair ? pr && { r: pr, from: pair.from, to: pair.to } : mapPick && legs[mapPick.leg] && { r: legs[mapPick.leg].r, from: legs[mapPick.leg].from.id, to: legs[mapPick.leg].to.id };
+  const info = $('#map-info'); info.hidden = !one;
+  if (one) info.innerHTML = `<span class="min-w-0 flex-1 text-sm"><b class="display nums text-lg text-c">${walkText(one.r)}</b><span class="block leading-snug">${esc(placeName(one.from))} to ${esc(placeName(one.to))}</span><span class="block text-muted">${walkDetail(one.r)}</span></span><button class="icon-btn" data-act="map-clear" aria-label="Show the whole day">${icon('x')}</button>`;
+  if (!mapScene) return;
+  const stops = new Map(), routes = [];
+  if (pair) { for (const id of [pair.from, pair.to]) if (id) stops.set(id, ''); if (pr) routes.push({ line: pr.line, on: true }); }
+  else {
+    const nums = new Map(); let n = 0;
+    if (mapDay) for (const o of classesOn(mapDay)) { n++; const id = placeOf(o.b); if (id) nums.set(id, [...(nums.get(id) || []), n]); }
+    if (g) stops.set(g, '');
+    for (const [id, list] of nums) stops.set(id, `${list.join(' and ')}. `);
+    legs.forEach((l, i) => { if (l.r) routes.push({ line: l.r.line, on: !mapPick || mapPick.leg === i }); });
+  }
+  const sig = JSON.stringify([[...stops], routes.map((r) => [r.on, r.line.length, r.line[0], r.line[r.line.length - 1]]), state.campus]);
+  if (sig !== mapShown) {
+    const first = !mapShown; mapShown = sig;
+    mapScene.show(stops, routes);
+    const pts = routes.filter((r) => r.on).flatMap((r) => r.line), ends = one ? [one.from, one.to] : [...stops.keys()];
+    if (ends.length) mapScene.fit([...pts, ...ends.map((id) => window.Campus.byId[id].at)], first);
+  }
+  if (mapTheme !== state.theme) { mapTheme = state.theme; mapScene.recolor(); }
+}
+/* One line for each class and room, to check or change its building. */
+const roomKey = (b) => JSON.stringify([b.course || b.title, b.room || '']);
+function roomList() {
+  const list = new Map();
+  for (const b of state.blocks) if (b.kind === 'class' && !((b.weekly ? b.until : b.date) && (b.weekly ? b.until : b.date) < today())) list.set(roomKey(b), [...(list.get(roomKey(b)) || []), b]);
+  return [...list.values()];
+}
+function renderMapRooms() {
+  const rooms = roomList(); $('#map-rooms-card').hidden = !rooms.length;
+  const sig = JSON.stringify(rooms.map((l) => [roomKey(l[0]), l[0].title, l[0].place])); /* left alone while you use it */
+  if ($('#map-rooms').dataset.sig === sig) return;
+  $('#map-rooms').dataset.sig = sig; $('#map-rooms').innerHTML = '';
+  rooms.forEach((l, i) => {
+    const b = l[0], found = window.Campus.guess(b.room), el = document.createElement('label'); el.className = 'block';
+    el.innerHTML = `<span class="mb-1 block text-sm text-muted [overflow-wrap:anywhere]">${esc(b.title)}${b.room ? ', ' + esc(b.room) : ''}</span><select id="map-room-${i}" class="field" data-room="${esc(roomKey(b))}"></select>`;
+    const sel = el.querySelector('select');
+    fillPlaces(sel, [['', found ? `${esc(placeName(found))}, from the room` : 'Choose a building'], ['off', 'Not on this map']], ['class', 'other', 'housing']);
+    sel.value = b.place && (b.place === 'off' || window.Campus.byId[b.place]) ? b.place : '';
+    $('#map-rooms').append(el);
+  });
+}
+/* Tapping a building walks there from your garage, or from the last place you tapped. */
+function pickPlace(id) {
+  const was = mapPick && mapPick.leg === undefined ? mapPick : null, from = was?.from || garage();
+  mapPick = !from || from === id ? { from: id, to: '' } : { from, to: id };
+  render();
+}
+const mapStep = (dir) => { const d = classDay(addDays(mapDay, dir), dir); if (d) { mapDay = d; mapPick = null; render(); } };
+$('#v-map').addEventListener('change', (e) => {
+  const { id, value, checked, dataset } = e.target;
+  if (id === 'map-garage') { mapPick = null; setCampus({ garage: value }); }
+  if (id === 'map-pace') setCampus({ pace: value === 'normal' ? undefined : value });
+  if (id === 'map-stairs') setCampus({ noStairs: checked });
+  if (id === 'map-from' || id === 'map-to') { const p = { from: $('#map-from').value, to: $('#map-to').value }; mapPick = p.from || p.to ? p : null; render(); }
+  if (dataset.room) { for (const b of state.blocks) if (b.kind === 'class' && roomKey(b) === dataset.room) b.place = value || undefined; mapPick = null; commit(); }
+});
+
 /* Keep keyboard focus on the same control after a list is redrawn. */
 function keepFocus(draw) {
   const was = document.activeElement, { act, id, day } = was.dataset || {};
@@ -1882,7 +2110,7 @@ function drawAll() {
   document.querySelectorAll('#tabs [data-go], header [data-go]').forEach((b) =>
     b.dataset.go === state.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 
-  renderTheme(); renderHome(); renderSchool(); renderSchedule(); renderWork(); renderBills(); renderTimer(); renderSettings();
+  renderTheme(); renderHome(); renderSchool(); renderSchedule(); renderMap(); renderWork(); renderBills(); renderTimer(); renderSettings();
   if (opened) shownView = state.view;
   if (entering || (opened && !booting)) enterSection();
 }
@@ -2324,6 +2552,14 @@ function hideToast() { $('#toast').hidden = true; toastRun = null; }
 const ACT = {
   theme() { state.theme = document.documentElement.classList.contains('dark') ? 'light' : 'dark'; commit(); },
   backup: backupForm,
+  'map-in': () => mapScene.zoom(0.7), 'map-out': () => mapScene.zoom(1.4), 'map-turn': () => mapScene.turn(Math.PI / 4), 'map-all': () => mapScene.home(),
+  'map-prev': () => mapStep(-1), 'map-next': () => mapStep(1), 'map-retry': () => render(),
+  'map-clear': () => { mapPick = null; render(); },
+  'map-leg': (el) => {
+    const i = +el.dataset.id; mapPick = mapPick?.leg === i ? null : { leg: i }; render();
+    if ($('#map-box').getBoundingClientRect().bottom < 200) $('#map-box').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); /* on a phone the list is below the map */
+  },
+  'map-day': (el) => { mapDay = el.dataset.day; mapPick = null; goTo('map'); },
   export: exportBackup,
   import: () => $('#import-file').click(),
   'confirm-import': () => dlg.onConfirm(),
@@ -2891,6 +3127,7 @@ function goTo(view, cls = null) {
 }
 
 /* Start */
+if (!hasMap) { document.querySelectorAll('[data-map-link]').forEach((b) => b.remove()); if (state.view === 'map') state.view = 'home'; }
 setUpApp();
 store_local();
 render();

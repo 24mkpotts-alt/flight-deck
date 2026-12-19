@@ -1,6 +1,6 @@
 # Flight deck
 
-A personal dashboard for one student: school, work schedule, focus timer and money. The whole planner is one self-contained file, `index.html`, with no build step. Edit it directly. The only companions are the phone app files (see Phone app), and the page works without them.
+A personal dashboard for one student: school, work schedule, focus timer and money. The whole planner is one self-contained file, `index.html`, with no build step. Edit it directly. The only companions are the phone app files (see Phone app) and the campus map files (see Campus map), and the page works without them.
 
 This project started in a claude.ai chat. This file carries over what was decided there.
 
@@ -23,6 +23,7 @@ Opened anywhere other than claude.ai, `window.claude` is absent. There the page 
 6. A paycheck calculator with taxes, tab-switch animations, and a cumulative GPA entered as current GPA plus credit hours rather than every past class.
 7. An End semester button that rolls graded classes into the cumulative GPA, what-if grades, and an app for their phone.
 8. Class times on the schedule, exams with a study plan, a GPA goal, a page for each class, and correct two-week pay periods.
+9. A 3D campus map of the University of Cincinnati's Uptown campus, with walk times between classes and back to their garage.
 
 The user's computer runs Windows, and their time zone is America/Indianapolis. They are in a university rocketry club, so engineering vocabulary is fine.
 
@@ -31,6 +32,7 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - `home`, labeled Overview: a typed summary, a T-minus countdown to the next deadline, an SVG "flight path" of the next 8 days, a month calendar, a list of what's coming up, and today's tasks.
 - `school`: classes, exams, assignments (with a Canvas `.ics` import), a semester GPA dial with what-if grades, a cumulative GPA, a GPA goal, and past semesters. Opening a class shows its page in place of the rest of the tab (`openClass`, in memory only).
 - `schedule`: weekly strips of classes, work shifts and study time ("blocks"), reminder settings, and an `.ics` export for phone calendars.
+- `map`, labeled Campus map: the 3D map, the day's walks, and a walk between any two places. On a laptop it's in the side menu. On a phone it's an icon at the top right, next to Settings.
 - `focus`: the task list and the Pomodoro dial.
 - `bills`, labeled **Money**: the bill tracker and the paycheck calculator. The internal key stays `bills` so old saved data still loads.
 - `settings`: account and sync, theme and motion, privacy, a pointer to reminders, the phone app, backup, and erasing the device. On a laptop it's in the side menu. On a phone it's the icon at the top right, because a sixth button doesn't fit the bottom bar at 320 pixels.
@@ -40,7 +42,7 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - Saved under the `localStorage` key `my-planner-v1`. Never rename this key or any item ids, because saved data and synced documents depend on them.
 - `clean(raw)` is the only way data enters `state`, whether from old saves, imports or sync. When adding a field, give it a default and a validation there, and older data must still load.
 - Fields that belong to the device or the sign-in are listed in `DEVICE`. They stay out of sync and backups, and `keepDevice()` carries them across an import. Add any new per-device setting there.
-- The lists are `assignments`, `courses`, `semesters`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs), `pay` (the paycheck inputs) and `goal` (the GPA goal).
+- The lists are `assignments`, `courses`, `semesters`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs), `pay` (the paycheck inputs), `goal` (the GPA goal) and `campus` (the garage, pace and stairs setting for the campus map).
 - A new optional field must be left `undefined` when it's empty, in `clean()` and wherever it's set. Otherwise every older synced item gets a different hash after an update and looks like a local edit.
 - Dates are local `YYYY-MM-DD` strings, never `toISOString()`.
 - A monthly bill is one record with per-month `paid` and `amounts`. A weekly block is one record with `skip` dates and an `until` date.
@@ -54,6 +56,15 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - An exam is an assignment with `exam: true`, and optional `room` and `study` (hours wanted). It has no checkbox: `examOver()` is true once its start time passes. Use `isOpen(a)` rather than `!a.done`. A Canvas import never changes an exam's name, date or time.
 - `suggestStudy()` picks the sessions and `planForm()` previews them. Sessions go between 8 AM and 10 PM, 15 minutes clear of anything else, at most 4 hours a day, and not on exam day unless it's the only day left. They're ordinary study blocks whose `for` is the exam's id.
 - Deleting a class removes its class times, and deleting an exam removes its study sessions still ahead (`dropWith()`). Ending a semester ends its class times that day. Reopening a semester brings back class details but not class times.
+
+## Campus map
+
+- `campus.js` finds routes and draws the map with plain WebGL, with no library. `campus-data.js` holds the buildings and footpaths. `loadCampus()` adds both the first time the map is opened. Neither holds nor sends planner data. The map is hidden on claude.ai (`hasMap`), because those files aren't there.
+- `tools/build-campus.js` makes `campus-data.js` from OpenStreetMap, and its first lines say how to run it. Its license requires the "OpenStreetMap contributors" credit to stay on the page. Never change a place's id, because saved classes and garages use them.
+- After changing either file, raise its `?v=` number in both `CAMPUS_FILES` (`index.html`) and `OWN` (`sw.js`), and raise `CACHE`.
+- A class time's building is worked out from its room by `guess()`. If the user picks one it's saved as `place` on the block, where `off` means it isn't on this map. Changing the room clears `place`.
+- Times are door to door at 1.35 meters a second, with extra for outdoor stairs, street crossings and buildings with no mapped door, and are rounded up to a minute. Hills, traffic lights and the walk inside a building aren't counted, and the page says so.
+- `renderMap()` does nothing unless the map is open. It redraws the 3D picture only when the stops or routes change (`mapShown`), and the animation stops when the map is off screen. In light mode, shadows are blue rather than grey.
 
 ## Semesters and what-if grades
 
