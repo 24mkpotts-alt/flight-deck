@@ -4,4 +4,4 @@ A personal planner for school, work and money. It has assignments with Canvas im
 
 Open it at https://24mkpotts-alt.github.io/flight-deck/
 
-Everything is in `index.html`. Data stays in your browser, and you can export a backup from the menu. See `CLAUDE.md` for how it's built.
+Everything is in `index.html`. Data stays in your browser unless you sign in to sync it between devices, and you can export a backup from the menu. See `CLAUDE.md` for how it's built.

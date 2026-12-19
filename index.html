@@ -279,6 +279,7 @@
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11l4.500 4.500L16.500 11M4 19.500h16"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.500a4.500 4.500 0 0 1-.4-9A6 6 0 0 1 18 11a3.800 3.800 0 0 1-.5 7.500z"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-9 9M17 14v5H5V7h5"/></symbol>
   </defs>
 </svg>
@@ -288,6 +289,7 @@
   <header class="flex items-center justify-between px-1.5 pt-[max(.5rem,env(safe-area-inset-top))] text-panel-ink lg:hidden">
     <span class="display text-lg font-bold">Flight deck</span>
     <span class="flex">
+      <button class="inline-grid size-11 place-items-center" data-act="sync" data-sync-btn hidden><svg class="ico size-5"><use href="#i-cloud"/></svg></button>
       <button class="inline-grid size-11 place-items-center" data-act="backup" aria-label="Export or import backup"><svg class="ico size-5"><use href="#i-save"/></svg></button>
       <button class="inline-grid size-11 place-items-center" data-act="theme" data-theme-btn><svg class="ico size-5"><use href="#i-moon"/></svg></button>
     </span>
@@ -303,6 +305,7 @@
       <button class="key" style="--lamp:var(--bills)" data-go="bills"><span class="lamp"></span>Money</button>
     </nav>
     <div class="hidden text-panel-ink lg:mt-8 lg:flex lg:flex-col lg:items-start">
+      <button class="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:underline" data-act="sync" data-sync-btn hidden><svg class="ico size-5 shrink-0"><use href="#i-cloud"/></svg><span data-sync-label></span></button>
       <button class="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:underline" data-act="backup"><svg class="ico size-5 shrink-0"><use href="#i-save"/></svg>Export / import backup</button>
       <button class="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:underline" data-act="theme" data-theme-btn><svg class="ico size-5 shrink-0"><use href="#i-moon"/></svg><span data-theme-label></span></button>
     </div>
@@ -605,6 +608,8 @@ function clean(raw) {
     view: VIEWS.includes(raw.view) ? raw.view : 'home',
     lastExport: isDate(raw.lastExport) ? raw.lastExport : null,
     base: Object.fromEntries(Object.entries(raw.base && typeof raw.base === 'object' ? raw.base : {}).filter(([, v]) => typeof v === 'string')),
+    account: typeof raw.account === 'string' && /^[\w:.-]+\/[\w-]+$/.test(raw.account) ? raw.account : null, /* whose planner `base` describes */
+    signedIn: raw.signedIn === true,
     assignments: list(raw.assignments).filter((a) => text(a.title) && isDate(a.due))
       .map((a) => ({ id: id(a.id), title: text(a.title), course: text(a.course, 80), due: a.due, time: isTime(a.time) ? a.time : null, done: a.done === true, canvasId: text(a.canvasId) || null, link: typeof a.link === 'string' && /^https:\/\/[^\s/]+/.test(a.link) && canParse(a.link) ? a.link : null })),
     blocks: list(raw.blocks).filter((b) => text(b.title) && isDate(b.date) && isTime(b.start) && isTime(b.end) && b.start !== b.end)
@@ -661,15 +666,28 @@ function store_local() {
 const commit = () => { save(); render(); };
 
 /* ============================================================
-   Sync. When this page is published on claude.ai, each item is also
-   kept in a private store that follows you between devices. Opened as
-   a plain file, none of this runs and data stays in the browser.
+   Sync. Each item is also kept in a private store that follows you
+   between devices. On claude.ai that's the store the page is given.
+   Anywhere else it's Firebase, once you sign in with Google. Without
+   either, none of this runs and data stays in the browser.
 
    state.base remembers what was last in step, so a change here, a
    change on another device and a deletion can be told apart.
    ============================================================ */
 const LISTS = ['assignments', 'courses', 'tasks', 'bills', 'blocks'];
 const published = !!(window.claude && window.claude.use);
+/* The web config from Firebase: Project settings, Your apps. It isn't a secret; firestore.rules is
+   what keeps your data private. While this is null, the page has no sign-in and doesn't sync. */
+const FIREBASE = {
+  apiKey: 'AIzaSyAiV7LbT9AI9SNnZflL9h5L-rKge-ld9v8',
+  authDomain: 'flight-deck-79669.firebaseapp.com',
+  projectId: 'flight-deck-79669',
+  storageBucket: 'flight-deck-79669.firebasestorage.app',
+  messagingSenderId: '701742148036',
+  appId: '1:701742148036:web:1b11e6efc8db0d148a5c91'
+};
+const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/13.5.1/firebase-';
+const cloud = !published && !!FIREBASE;
 let syncState = published ? 'loading' : 'off', store = null, saver = null, lastSnap = null, snapWhileBusy = false;
 let pushTimer = null, retryIn = 2000;
 const busy = new Set();
@@ -688,15 +706,20 @@ function localDocs() {
   return docs;
 }
 
+const blankSettings = () => { const { remind, prior, pay } = clean(null); return hash({ remind, prior, pay }); };
+
 /* Brings in what changed elsewhere. Anything changed only here is left for push(). */
 function merge(snap) {
   const mine = localDocs(), theirs = new Map(snap.docs.map((d) => [d.id, d.data()]));
   let changed = false;
+  /* "settings" is never deleted, so if it's gone the whole store was emptied. Upload again rather than delete everything here. */
+  if (cloud && state.base.settings && !theirs.has('settings') && !busy.size) state.base = {};
   for (const id of new Set([...mine.keys(), ...theirs.keys(), ...Object.keys(state.base)])) {
     if (busy.has(id)) { snapWhileBusy = true; continue; }
     const l = mine.has(id) ? hash(mine.get(id)) : undefined, r = theirs.has(id) ? hash(theirs.get(id)) : undefined, b = state.base[id];
     if (l === r) { if (l === undefined) delete state.base[id]; else state.base[id] = l; continue; }
     if (b === undefined ? r === undefined : l !== b) continue; /* new or edited here: keep it */
+    if (b === undefined && id === 'settings' && r === blankSettings()) continue; /* a device with nothing filled in signed in first: keep what's here */
     changed = take(id, theirs.get(id)) || changed;
   }
   return changed;
@@ -747,39 +770,150 @@ async function push() {
   if (snapWhileBusy && lastSnap && !failed) { snapWhileBusy = false; if (merge(lastSnap)) render(); }
   store_local();
   if (failed) {
-    const gone = ['revoked', 'not_granted', 'capability_disabled', 'capability_removed', 'quota_exceeded', 'invalid_argument'].includes(failed.code);
+    const gone = ['revoked', 'not_granted', 'capability_disabled', 'capability_removed', 'quota_exceeded', 'invalid_argument', 'permission-denied', 'unauthenticated', 'invalid-argument'].includes(failed.code);
     syncNote(failed.code === 'quota_exceeded' ? 'Your synced planner is full, so new items stay on this device. Delete finished items to make room.' : 'Changes aren’t syncing right now. They’re saved on this device.');
     if (gone && failed.code !== 'quota_exceeded') { syncState = 'failed'; return; }
     retryIn = Math.min(retryIn * 2, 60000);
     schedulePush(retryIn);
   } else { retryIn = 2000; syncNote(''); schedulePush(50); }
 }
-function syncNote(text) { $('#sync-note').textContent = text; $('#sync-note').hidden = !text; }
+function syncNote(text) { $('#sync-note').textContent = text; $('#sync-note').hidden = !text; renderSyncButton(); }
+
+/* Keeps this page in step with one collection. Returns a function that stops it. */
+function follow(col, slow, off, opts) {
+  store = col;
+  const next = (snap) => {
+    if (cloud && syncState === 'failed') return; /* an upload was refused; don't keep retrying until the page is reloaded */
+    if (snap.metadata.fromCache) { /* may be out of date */
+      if (cloud && syncState === 'on') syncNote('You’re offline. Changes are saved on this device and will sync when you’re back online.');
+      return;
+    }
+    const first = syncState !== 'on';
+    clearTimeout(slow); lastSnap = snap; syncState = 'on';
+    if (first || (cloud && !busy.size)) syncNote('');
+    const changed = merge(snap);
+    store_local();
+    if (changed || first) render();
+    schedulePush();
+  };
+  return opts ? col.onSnapshot(opts, next, off) : col.onSnapshot(next, off);
+}
+const slowNote = () => setTimeout(() => { if (syncState === 'loading') { syncState = 'waiting'; syncNote('Can’t reach your synced planner yet. Anything you add is kept on this device until it connects.'); render(); } }, 10000);
 
 async function startSync() {
+  if (cloud) {
+    if (state.signedIn) loadFirebase().catch(() => { syncState = 'failed'; syncNote('Can’t reach sync right now, so changes stay on this device. Reload the page to try again.'); render(); });
+    return;
+  }
   if (!published) return;
   window.claude.use('downloads').then((d) => { saver = d; }, () => {});
-  const slow = setTimeout(() => { if (syncState === 'loading') { syncState = 'waiting'; syncNote('Can’t reach your synced planner yet. Anything you add is kept on this device until it connects.'); render(); } }, 10000);
+  const slow = slowNote();
   const off = () => { clearTimeout(slow); syncState = 'failed'; syncNote('This page can’t sync here, so changes stay on this device.'); render(); };
   try {
     const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
     const id = db && user ? await user.id() : null;
     if (!id) return off();
-    store = db.collection('data/users/' + id);
-    store.onSnapshot((snap) => {
-      if (snap.metadata.fromCache) return; /* may be out of date */
-      const first = syncState !== 'on';
-      clearTimeout(slow); lastSnap = snap; syncState = 'on';
-      if (first) syncNote('');
-      const changed = merge(snap);
-      store_local();
-      if (changed || first) render();
-      schedulePush();
-    }, off);
+    follow(db.collection('data/users/' + id), slow, off);
   } catch (e) { off(); }
 }
 
+/* Google sign-in and Firestore. Loaded only if you're signed in or open the Sync window. */
+let firebaseReady = null, person = null, unfollow = null;
+function loadFirebase() {
+  return firebaseReady ||= (async () => {
+    for (const part of ['app', 'auth', 'firestore']) await new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = FIREBASE_SDK + part + '-compat.js'; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('offline')); };
+      document.head.append(s);
+    });
+    const fb = window.firebase;
+    if (!fb.apps.length) fb.initializeApp(FIREBASE);
+    fb.auth().onAuthStateChanged((u) => (u ? connect(u) : disconnected()));
+    return fb;
+  })().catch((e) => { firebaseReady = null; throw e; });
+}
+function connect(u) {
+  const who = `${FIREBASE.projectId}/${u.uid}`;
+  if (unfollow) { if (person.uid !== u.uid) location.reload(); return; }
+  if (state.account && state.account !== who) { /* never mix two people's planners without asking */
+    state.signedIn = false; syncState = 'off'; store_local(); render();
+    openDialogAgain('Use a different account?', `<p>The planner on this device belongs to another account. If you continue, everything here is copied into the planner for ${esc(u.email || 'this account')}.</p>
+      <div class="mt-5 flex gap-3"><button class="btn-line flex-1" data-act="close">Cancel</button><button class="btn-solid flex-1" data-act="confirm">Continue</button></div>`);
+    dlg.onConfirm = () => { dlg.close(); state.account = null; connect(u); };
+    return;
+  }
+  if (!state.account) state.base = {};
+  state.account = who; state.signedIn = true; person = u; syncState = 'loading';
+  store_local(); render();
+  const slow = slowNote();
+  unfollow = follow(window.firebase.firestore().collection(`users/${u.uid}/planner`), slow, (e) => {
+    clearTimeout(slow); syncState = 'failed'; unfollow = null;
+    syncNote(e && e.code === 'permission-denied' ? 'Firebase didn’t allow this account to open its planner, so changes stay on this device. Check that the rules in firestore.rules are published.' : 'Sync stopped, so changes stay on this device. Reload the page to try again.');
+    render();
+  }, { includeMetadataChanges: true });
+}
+/* Signed out somewhere else, or the sign-in ran out. */
+function disconnected() {
+  if (!unfollow && !state.signedIn) return;
+  if (unfollow) unfollow();
+  unfollow = null; person = null; clearTimeout(pushTimer);
+  const asked = !state.signedIn;
+  state.signedIn = false; syncState = 'off'; store_local();
+  syncNote(asked ? '' : 'You’ve been signed out, so changes stay on this device. Open Sync to sign in again.');
+  render();
+}
+function syncForm() {
+  const error = '<p id="sync-error" role="alert" class="mt-4 text-danger" hidden></p>';
+  if (person) {
+    openDialog('Sync', `<p class="[overflow-wrap:anywhere]">Signed in as ${esc(person.email || 'your Google account')}.</p>
+      <p class="mt-2 text-muted">${syncState === 'on' && $('#sync-note').hidden ? 'Your planner syncs to every device where you sign in here.' : 'Sync isn’t connected right now. Changes are saved on this device.'}</p>
+      <button class="btn-line mt-5 w-full" data-act="sign-out">Sign out</button>${error}`);
+    return;
+  }
+  openDialog('Sync', `<p>Sign in with Google to see the same planner on your phone and laptop. What’s on this device is added to your account.</p>
+    <button class="btn-solid mt-5 w-full" id="sign-in" data-act="sign-in" disabled>Sign in with Google</button>${error}`);
+  /* The sign-in window only opens straight from a tap, so the code for it has to be here already. */
+  loadFirebase().then(() => { const b = $('#sign-in'); if (b) b.disabled = false; }, () => syncError('Can’t reach Google right now. Check your connection, then close this and try again.'));
+}
+function syncError(msg) { const e = $('#sync-error'); if (e) { e.textContent = msg; e.hidden = false; } }
+async function signIn() {
+  const fb = window.firebase, google = new fb.auth.GoogleAuthProvider();
+  google.setCustomParameters({ prompt: 'select_account' });
+  $('#sync-error').hidden = true;
+  const again = !!store; /* was connected earlier on this page: reload so nothing half-finished carries over */
+  try {
+    const { user } = await fb.auth().signInWithPopup(google);
+    if (dlg.open && $('#sign-in')) dlg.close();
+    if (again && !unfollow) { state.signedIn = true; store_local(); return location.reload(); }
+    connect(user);
+    if (state.signedIn) toast('Signed in. Your planner now syncs.');
+  } catch (e) {
+    if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) return;
+    syncError({
+      'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this page, then try again.',
+      'auth/unauthorized-domain': 'Firebase doesn’t allow sign-in from this web address yet. Add it in Firebase under Authentication, Settings, Authorized domains.',
+      'auth/operation-not-allowed': 'Google sign-in is off. Turn it on in Firebase under Authentication, Sign-in method.',
+      'auth/admin-restricted-operation': 'This planner isn’t taking new accounts. Sign in with the account you used before.',
+      'auth/operation-not-supported-in-this-environment': 'Sign-in doesn’t work from a file on your computer. Open the planner at its web address.'
+    }[e.code] || 'Sign-in didn’t work. Check your connection and try again.');
+  }
+}
+/* Everything stays on this device. Reloading drops any half-finished upload; it's sent next time you sign in. */
+async function signOut() {
+  clearTimeout(pushTimer);
+  await Promise.race([push(), new Promise((ok) => setTimeout(ok, 3000))]).catch(() => {});
+  state.signedIn = false; store_local();
+  try { await window.firebase.auth().signOut(); } catch (e) { state.signedIn = true; store_local(); return syncError('Couldn’t sign out. Try again.'); }
+  location.reload();
+}
+function renderSyncButton() {
+  const label = syncState === 'on' && $('#sync-note').hidden ? 'Synced' : person || state.signedIn ? 'Not synced' : 'Sign in to sync';
+  document.querySelectorAll('[data-sync-btn]').forEach((b) => { b.hidden = !cloud; b.setAttribute('aria-label', label); });
+  document.querySelectorAll('[data-sync-label]').forEach((el) => { el.textContent = label; });
+}
+
 let state = load();
+if (cloud && state.signedIn) syncState = 'loading';
 
 /* Not saved: which month and day you're looking at. */
 let calMonth = today().slice(0, 7);
@@ -1234,6 +1368,7 @@ function drawAll() {
 }
 
 function renderTheme() {
+  renderSyncButton();
   const dark = state.theme !== 'light';
   document.documentElement.classList.toggle('dark', dark);
   $('meta[name="theme-color"]').content = dark ? '#050D14' : '#BCC9D2';
@@ -1587,14 +1722,14 @@ function billForm(b, ym, date) {
 }
 
 function backupForm() {
-  openDialog('Backup', `<p>${syncState === 'on' ? 'Your planner syncs to every device where you open this page signed in to your Claude account. Export a backup to keep your own copy.' : 'Everything here is saved only in this browser. Export a backup file to keep a copy, or to move everything to another device.'}</p>
+  openDialog('Backup', `<p>${syncState === 'on' ? `Your planner syncs to every device where you ${cloud ? 'sign in on this page' : 'open this page signed in to your Claude account'}. Export a backup to keep your own copy.` : 'Everything here is saved only in this browser. Export a backup file to keep a copy, or to move everything to another device.'}</p>
     <p class="mt-2 text-sm text-muted">${state.lastExport ? `Last exported: ${when(state.lastExport).toLowerCase().replace(/^([a-z]{3} \d)/, (s) => s[0].toUpperCase() + s.slice(1))}.` : 'You haven’t exported a backup yet.'}</p>
     <div class="mt-5 flex flex-col gap-3 sm:flex-row"><button class="btn-solid flex-1" data-act="export">Export backup</button><button class="btn-line flex-1" data-act="import">Import backup</button></div>
     <p id="import-error" role="alert" class="mt-4 text-danger" hidden></p>`);
 }
 
 async function exportBackup() {
-  const { view, timer, base, ...data } = state;
+  const { view, timer, base, account, signedIn, ...data } = state;
   const text = JSON.stringify({ app: 'my-planner', version: 1, ...data, lastExport: today() }, null, 2);
   if (!(await download(text, `flight-deck-backup-${today()}.json`, 'application/json'))) return;
   state.lastExport = today();
@@ -1608,14 +1743,14 @@ async function importBackup(file) {
   try { raw = JSON.parse(await file.text()); } catch (e) { return fail('That file can’t be read. Choose the .json file you exported from here.'); }
   if (!raw || !['assignments', 'courses', 'tasks', 'bills', 'blocks'].some((k) => Array.isArray(raw[k]))) return fail('That file isn’t a backup. Choose the .json file you exported from here.');
   const next = clean(raw);
-  next.view = state.view; next.timer = state.timer; next.base = state.base; next.theme = next.theme || state.theme;
+  next.view = state.view; next.timer = state.timer; next.base = state.base; next.account = state.account; next.signedIn = state.signedIn; next.theme = next.theme || state.theme;
   const found = [plural(next.assignments.length, 'assignment'), plural(next.courses.length, 'class', 'classes'), plural(next.tasks.length, 'task'), plural(next.bills.length, 'bill'), plural(next.blocks.length, 'scheduled block')].join(', ');
   openDialogAgain('Replace everything?', `<p>This backup has ${found}. Importing it replaces everything here now.</p>
     <div class="mt-5 flex gap-3"><button class="btn-line flex-1" data-act="close">Cancel</button><button class="btn-solid flex-1" data-act="confirm-import">Replace</button></div>`);
   dlg.onConfirm = () => {
     const old = state;
     state = next; dlg.close(); commit();
-    toast('Backup imported.', { label: 'Undo', run: () => { old.timer = state.timer; old.view = state.view; old.base = state.base; state = old; commit(); } }, 12000);
+    toast('Backup imported.', { label: 'Undo', run: () => { old.timer = state.timer; old.view = state.view; old.base = state.base; old.account = state.account; old.signedIn = state.signedIn; state = old; commit(); } }, 12000);
   };
 }
 const openDialogAgain = (title, body) => { if (dlg.open) dlg.close(); openDialog(title, body); };
@@ -1639,6 +1774,10 @@ const ACT = {
   export: exportBackup,
   import: () => $('#import-file').click(),
   'confirm-import': () => dlg.onConfirm(),
+  confirm: () => dlg.onConfirm(),
+  sync: syncForm,
+  'sign-in': signIn,
+  'sign-out': signOut,
   close: () => dlg.close(),
   'dlg-delete': () => { dlg.close(); dlg.onDelete(); },
   toast: () => { const run = toastRun; hideToast(); if (run) run(); },
@@ -1785,6 +1924,7 @@ addEventListener('storage', (e) => {
   state = load(); state.view = view;
   if (state.timer.endsAt) runTicker(); else cancelChime();
   render();
+  if (cloud && state.signedIn && !person) startSync(); /* signed in from the other tab */
 });
 
 /* After a refresh mid-session, the browser only allows sound once you touch the page. */

@@ -11,7 +11,7 @@ There are two copies of the same `index.html`:
 1. **GitHub Pages** at https://24mkpotts-alt.github.io/flight-deck/ from this repository's `main` branch. Pushing to `main` updates it within a minute or two.
 2. **A private page on claude.ai** (an artifact). It runs the same file, but there the page also gets `window.claude.use(...)` services, which turn on cross-device sync and file saving. Claude Code cannot update that copy. Only a claude.ai chat can, so tell the user when a change is worth copying over there.
 
-Opened anywhere other than claude.ai, `window.claude` is absent, so the page saves only to `localStorage` in that browser. The code has to keep working in both modes.
+Opened anywhere other than claude.ai, `window.claude` is absent. There the page saves to `localStorage`, and also syncs through Firebase if the user signs in with Google (see Firebase sync). The code has to keep working in all three modes: claude.ai, Firebase, and neither. The claude.ai page and the Firebase planner are separate and don't sync with each other.
 
 ## What the user asked for, in order
 
@@ -39,7 +39,17 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - The lists are `assignments`, `courses`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs) and `pay` (the paycheck inputs).
 - Dates are local `YYYY-MM-DD` strings, never `toISOString()`.
 - A monthly bill is one record with per-month `paid` and `amounts`. A weekly block is one record with `skip` dates and an `until` date.
-- Sync (claude.ai only) stores one document per list item, `<list>.<id>`, plus one `settings` document in `data/users/<id>`, which is private to the viewer. `state.base` holds a hash of what was last in step, so `merge()` can tell local edits, remote edits and deletions apart. If you add a new single value, add it to both `localDocs()` and the `settings` branch of `take()`.
+- Sync stores one document per list item, `<list>.<id>`, plus one `settings` document, in a collection private to the user: `data/users/<id>` on claude.ai, `users/<uid>/planner` in Firestore. `state.base` holds a hash of what was last in step, so `merge()` can tell local edits, remote edits and deletions apart. If you add a new single value, add it to both `localDocs()` and the `settings` branch of `take()`.
+
+## Firebase sync
+
+- The user chose Firebase as the main copy for the GitHub Pages site. A custom domain and a nightly backup to a family Unraid server were discussed and put off.
+- `FIREBASE` in `index.html` holds the web config. While it is `null`, the sign-in button is hidden and nothing from Firebase loads. The config is not a secret. A service account key is, and must never go in this repository.
+- `firestore.rules` is what keeps the data private. The file is a copy: changing it does nothing until it is pasted into the Firebase console and published.
+- The compat SDK is pinned in `FIREBASE_SDK` and loads only when the user is signed in or opens the Sync window. Its calls match claude.ai's `db`, so `follow()`, `merge()` and `push()` serve both.
+- `state.account` is `<projectId>/<uid>` and says whose planner `state.base` describes. `base` must never be used against a different account, or missing documents would look like deletions. `connect()` checks this. `account`, `signedIn` and `base` stay out of backups.
+- If the remote `settings` document is missing, the store was emptied, so `merge()` uploads everything again rather than deleting it locally.
+- Signing out keeps the planner on the device and reloads the page. A new web address, such as a custom domain, has to be added in Firebase under Authentication, Settings, Authorized domains.
 
 ## Paycheck math (`paycheck()`)
 
