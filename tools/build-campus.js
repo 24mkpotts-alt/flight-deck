@@ -1,11 +1,14 @@
-/* Makes campus-data.js, the map of UC's Uptown campus, from OpenStreetMap.
+/* Makes campus-data.js, the map of UC's Uptown campus, from OpenStreetMap and US Geological Survey
+   elevations.
 
    1. Save the raw data (about 5 MB) from https://overpass-api.de/api/interpreter with this query:
       [out:json][timeout:90][bbox:39.1255,-84.5230,39.1420,-84.4980];
       (way[building];relation[building];way[amenity=parking];node[entrance];way[highway];way[leisure~"stadium|pitch|park"];
        way[amenity=university];relation[amenity=university];);out body geom;
-   2. Run: node tools/build-campus.js raw.json campus-data.js
-   3. Raise the ?v= number on the campus files in index.html and sw.js.
+   2. Save the ground heights (about 8 MB, public domain) as a GeoTIFF from this address:
+      https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-84.5273972,39.1218220,-84.4949704,39.1451780&bboxSR=4326&imageSR=4326&size=1400,1300&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&compression=None&f=image
+   3. Run: node tools/build-campus.js raw.json heights.tif campus-data.js
+   4. Raise the ?v= number on the campus files in index.html and sw.js.
 
    The map data is © OpenStreetMap contributors, under the Open Database License. The page has to keep showing that credit. */
 const fs = require('fs');
@@ -13,6 +16,11 @@ const raw = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).elements;
 
 /* Walking speeds in meters a second, for the "normal" pace. */
 const SPEED = 1.35, STAIRS = 0.6, CROSSING = 6; /* seconds added for each street crossing */
+
+/* How a slope changes walking speed, from Tobler's hiking function: 1 on the flat, about 0.84 up a 5% grade, and at most 1.1 going down.
+   Grades are held to 15%, since anything steeper that isn't stairs is usually a wall beside the path. */
+const onSlope = (g) => Math.min(1.1, Math.exp(-3.5 * Math.abs(Math.max(-0.15, Math.min(0.15, g)) + 0.05)) / Math.exp(-0.175));
+const RISE = { up: 0.28, down: 0.4 }; /* on stairs, the most height gained or lost each second */
 
 /* id (saved with your classes, so never change one), name, kind, OpenStreetMap ids, other names, levels if the map doesn't say */
 const PLACES = [
@@ -108,20 +116,68 @@ function oneRing({ outer, holes }, tol) {
   return r;
 }
 
+/* ---------- ground heights, in meters above sea level ---------- */
+function readHeights(file) {
+  const b = fs.readFileSync(file), tag = {}, size = { 3: 2, 4: 4, 12: 8 };
+  if (b.toString('latin1', 0, 2) !== 'II') throw new Error('not a GeoTIFF: ' + file);
+  const dir = b.readUInt32LE(4);
+  for (let i = 0; i < b.readUInt16LE(dir); i++) {
+    const e = dir + 2 + i * 12, type = b.readUInt16LE(e + 2), n = b.readUInt32LE(e + 4); if (!size[type]) continue;
+    const from = size[type] * n <= 4 ? e + 8 : b.readUInt32LE(e + 8);
+    tag[b.readUInt16LE(e)] = Array.from({ length: n }, (_, k) => (type === 3 ? b.readUInt16LE(from + 2 * k) : type === 4 ? b.readUInt32LE(from + 4 * k) : b.readDoubleLE(from + 8 * k)));
+  }
+  const [W, H, tw, th] = [256, 257, 322, 323].map((t) => tag[t][0]), across = Math.ceil(W / tw), [sx, sy] = tag[33550], [, , , west, north] = tag[33922];
+  if (tag[259][0] !== 1 || tag[258][0] !== 32) throw new Error('expected uncompressed 32-bit heights');
+  const px = (x, y) => b.readFloatLE(tag[324][Math.floor(y / th) * across + Math.floor(x / tw)] + 4 * ((y % th) * tw + (x % tw)));
+  /* The server may widen the area you ask for, so positions come from the file, not the address above. */
+  return ([x, y]) => {
+    const hold = (w, n) => Math.max(0, Math.min(n - 1.001, w)); /* streets that run off the edge use the nearest height */
+    const u = hold((LON + x / (M * COS) - west) / sx - 0.5, W), v = hold((north - LAT - y / M) / sy - 0.5, H), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j;
+    return (px(i, j) * (1 - f) + px(i + 1, j) * f) * (1 - g) + (px(i, j + 1) * (1 - f) + px(i + 1, j + 1) * f) * g;
+  };
+}
+const height = readHeights(process.argv[3]);
+/* The height at any distance along a line. It's evened out along the line, not across it, so a wall beside a path doesn't count as a hill.
+   `known` has a height for each point of a bridge or tunnel, where the survey measured the ground under or over it. */
+function profile(line, known) {
+  const at = [0]; line.forEach((p, i) => { if (i) at.push(at[i - 1] + dist(p, line[i - 1])); });
+  const total = at[at.length - 1], n = Math.max(1, Math.ceil(total / 3)), step = total / n;
+  const point = (d) => { let i = 1; while (i < at.length - 1 && at[i] < d) i++; const f = at[i] > at[i - 1] ? (d - at[i - 1]) / (at[i] - at[i - 1]) : 0; return [line[i - 1][0] + f * (line[i][0] - line[i - 1][0]), line[i - 1][1] + f * (line[i][1] - line[i - 1][1])]; };
+  if (known) return (d) => { let i = 1; while (i < at.length - 1 && at[i] < d) i++; const f = at[i] > at[i - 1] ? Math.max(0, Math.min(1, (d - at[i - 1]) / (at[i] - at[i - 1]))) : 0; return known[i - 1] + f * (known[i] - known[i - 1]); };
+  const z = Array.from({ length: n + 1 }, (_, i) => height(point(i * step)));
+  const even = z.map((_, i) => { const r = Math.min(2, i, n - i); let s = 0; for (let k = i - r; k <= i + r; k++) s += z[k]; return s / (2 * r + 1); });
+  return (d) => { const u = Math.max(0, Math.min(n, step ? d / step : 0)), i = Math.min(n - 1, Math.floor(u)); return even[i] + (even[i + 1] - even[i]) * (u - i); };
+}
+
 /* ---------- footpaths ---------- */
 const WALK = { footway: 1, path: 1, steps: 1, pedestrian: 1, corridor: 1, cycleway: 1, service: 1.1, residential: 1.1, unclassified: 1.1, tertiary: 1.25, secondary: 1.5, primary: 1.6 };
 const pts = [], index = new Map(), segs = [];
 const node = (p) => { const k = p[0].toFixed(2) + ',' + p[1].toFixed(2); if (!index.has(k)) { index.set(k, pts.length); pts.push(p); } return index.get(k); };
 const used = new Map();
 const ways = raw.filter((e) => e.type === 'way' && e.tags && WALK[e.tags.highway] && e.tags.foot !== 'no' && !(/^(private|no)$/.test(e.tags.access || '') && !/^(yes|designated|permissive)$/.test(e.tags.foot || '')));
+/* Bridges are often mapped in several pieces, so their heights come from every place the whole bridge meets the ground. */
+const raised = (t) => !!(t.bridge || t.tunnel || t.indoor || t.highway === 'corridor' || (t.layer && t.layer !== '0')), isSteps = (t) => t.highway === 'steps' || t['area:highway'] === 'steps';
+const deck = new Map(), landed = new Set();
+for (const w of ways) w.geometry.map(xy).forEach((p, i, line) => {
+  const n = node(p); if (!raised(w.tags)) return landed.add(n);
+  if (!deck.has(n)) deck.set(n, []);
+  if (i) { const a = node(line[i - 1]), m = Math.max(0.5, dist(p, line[i - 1])); if (a !== n) { deck.get(n).push([a, 1 / m]); deck.get(a).push([n, 1 / m]); } }
+});
+const deckHeight = new Map([...deck.keys()].filter((n) => landed.has(n)).map((n) => [n, height(pts[n])]));
+for (let todo = [...deckHeight.keys()]; todo.length;) { const n = todo.shift(); for (const [k] of deck.get(n)) if (!deckHeight.has(k)) { deckHeight.set(k, deckHeight.get(n)); todo.push(k); } }
+for (const n of deck.keys()) if (!deckHeight.has(n)) deckHeight.set(n, height(pts[n]));
+for (let k = 0, most = 1; k < 20000 && most > 0.001; k++) { most = 0; for (const [n, list] of deck) if (!landed.has(n) && list.length) { const z = list.reduce((s, [a, w]) => s + deckHeight.get(a) * w, 0) / list.reduce((s, [, w]) => s + w, 0); most = Math.max(most, Math.abs(z - deckHeight.get(n))); deckHeight.set(n, z); } }
+const ride = (line, t) => profile(line, raised(t) && line.map((p) => deckHeight.get(node(p))));
 for (const w of ways) {
-  const t = w.tags, steps = t.highway === 'steps', line = w.geometry.map(xy), crossing = t.footway === 'crossing' ? CROSSING : 0;
+  const t = w.tags, steps = isSteps(t), line = w.geometry.map(xy), crossing = t.footway === 'crossing' ? CROSSING : 0;
+  const z = ride(line, t); let along = 0;
   const total = line.reduce((s, p, i) => s + (i ? dist(p, line[i - 1]) : 0), 0);
   line.forEach((p, i) => {
     const n = node(p); used.set(n, (used.get(n) || 0) + 1);
     if (!i) return;
     const m = dist(p, line[i - 1]), a = node(line[i - 1]);
-    if (a !== n) segs.push({ a, b: n, m, s: (m * WALK[t.highway]) / (steps ? STAIRS : SPEED) + (total ? (crossing * m) / total : 0), steps });
+    if (a !== n) segs.push({ a, b: n, m, k: WALK[t.highway] || 1, wait: total ? crossing / total : 0, steps, z, d: along });
+    along += m;
   });
 }
 /* Plazas can be crossed, not just walked around. */
@@ -129,7 +185,7 @@ for (const w of ways) if (w.tags.area === 'yes') {
   const r = w.geometry.slice(0, -1).map(xy), doors = [...new Set(r.map(node))].filter((n) => used.get(n) > 1);
   for (let i = 0; i < doors.length; i++) for (let j = i + 1; j < doors.length; j++) {
     const p = pts[doors[i]], q = pts[doors[j]], m = dist(p, q), n = Math.ceil(m / 2);
-    if (m > 1 && Array.from({ length: n - 1 }, (_, k) => (k + 1) / n).every((f) => { const x = [p[0] + f * (q[0] - p[0]), p[1] + f * (q[1] - p[1])]; return inside(x, r) || toRing(x, r) < 0.5; })) segs.push({ a: doors[i], b: doors[j], m, s: m / SPEED, steps: false, open: true });
+    if (m > 1 && Array.from({ length: n - 1 }, (_, k) => (k + 1) / n).every((f) => { const x = [p[0] + f * (q[0] - p[0]), p[1] + f * (q[1] - p[1])]; return inside(x, r) || toRing(x, r) < 0.5; })) segs.push({ a: doors[i], b: doors[j], m, k: 1, wait: 0, steps: isSteps(w.tags), open: true, z: ride([p, q], w.tags), d: 0 });
   }
 }
 
@@ -166,10 +222,16 @@ for (const pl of places) {
 }
 for (const [i, list] of splits) {
   const g = segs[i], stops = [{ id: g.a, t: 0 }, ...list.sort((a, b) => a.t - b.t), { id: g.b, t: 1 }]; g.dead = true;
-  for (let k = 1; k < stops.length; k++) { const f = stops[k].t - stops[k - 1].t; if (stops[k].id !== stops[k - 1].id) segs.push({ a: stops[k - 1].id, b: stops[k].id, m: g.m * f, s: g.s * f, steps: g.steps, open: g.open }); }
+  for (let k = 1; k < stops.length; k++) { const f = stops[k].t - stops[k - 1].t; if (stops[k].id !== stops[k - 1].id) segs.push({ ...g, dead: false, a: stops[k - 1].id, b: stops[k].id, m: g.m * f, d: g.d + g.m * stops[k - 1].t }); }
 }
 const live = segs.filter((g) => !g.dead), links = pts.map(() => []);
-live.forEach((g, i) => { links[g.a].push([g.b, i]); links[g.b].push([g.a, i]); });
+/* Seconds each way: s is from a to b, and back is from b to a. */
+for (const g of live) {
+  const n = Math.max(1, Math.ceil(g.m / 3)), step = g.m / n; g.s = g.back = g.wait * g.m;
+  if (g.steps) { const up = g.z(g.d + g.m) - g.z(g.d), least = (g.m * g.k) / STAIRS, t = (r) => Math.max(least, r > 0 ? r / RISE.up : -r / RISE.down); g.s += t(up); g.back += t(-up); }
+  else for (let i = 0; i < n; i++) { const up = step ? (g.z(g.d + (i + 1) * step) - g.z(g.d + i * step)) / step : 0, flatTime = (step * g.k) / SPEED; g.s += flatTime / onSlope(up); g.back += flatTime / onSlope(-up); }
+}
+live.forEach((g, i) => { links[g.a].push([g.b, i, g.s]); links[g.b].push([g.a, i, g.back]); });
 
 /* Shortest times from one place to everywhere. */
 function reach(from, noSteps) {
@@ -177,7 +239,7 @@ function reach(from, noSteps) {
   const push = (t, n) => { let i = heap.push([t, n]) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; for (let i = 0; ;) { let k = 2 * i + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1][0] < heap[k][0]) k++; if (heap[k][0] >= heap[i][0]) break; [heap[k], heap[i]] = [heap[i], heap[k]]; i = k; } } return top; };
   for (const [n, s] of from.way) if (s < time[n]) { time[n] = s; push(s, n); }
-  while (heap.length) { const [t, n] = pop(); if (t > time[n]) continue; for (const [m, i] of links[n]) { const g = live[i]; if (noSteps && g.steps) continue; if (t + g.s < time[m] - 1e-9) { time[m] = t + g.s; via[m] = i; push(time[m], m); } } }
+  while (heap.length) { const [t, n] = pop(); if (t > time[n]) continue; for (const [m, i, s] of links[n]) { if (noSteps && live[i].steps) continue; if (t + s < time[m] - 1e-9) { time[m] = t + s; via[m] = i; push(time[m], m); } } }
   return { time, via };
 }
 /* Keep only the paths that some route between two of these places uses. */
@@ -196,9 +258,11 @@ for (const g of keep) for (const n of [g.a, g.b]) at.set(n, [...(at.get(n) || []
 const junction = (n) => stay.has(n) || at.get(n).length !== 2 || at.get(n)[0].steps !== at.get(n)[1].steps || !at.get(n)[0].open !== !at.get(n)[1].open;
 const lines = [], done = new Set();
 for (const n of at.keys()) if (junction(n)) for (const first of at.get(n)) if (!done.has(first)) {
-  const line = [pts[n]]; let g = first, c = n, m = 0, s = 0;
-  for (;;) { done.add(g); m += g.m; s += g.s; c = g.a === c ? g.b : g.a; line.push(pts[c]); if (junction(c)) break; g = at.get(c).find((x) => x !== g); }
-  lines.push({ a: n, b: c, m, s, steps: first.steps, open: first.open, line: simplify(line, 0.8) });
+  const line = [pts[n]]; let g = first, c = n, m = 0, s = 0, back = 0; const zs = [];
+  for (;;) { const on = g.a === c, k = Math.max(1, Math.ceil(g.m / 3)); done.add(g); m += g.m; s += on ? g.s : g.back; back += on ? g.back : g.s; for (let i = 0; i <= k; i++) zs.push(g.z(g.d + g.m * (on ? i / k : 1 - i / k))); c = on ? g.b : g.a; line.push(pts[c]); if (junction(c)) break; g = at.get(c).find((x) => x !== g); }
+  /* Climb and drop, ignoring bumps under 30 cm. */
+  let last = zs[0], up = 0, down = 0; zs.forEach((z, i) => { if (Math.abs(z - last) >= 0.3 || i === zs.length - 1) { if (z > last) up += z - last; else down += last - z; last = z; } });
+  lines.push({ a: n, b: c, m, s, back, up, down, steps: first.steps, open: first.open, line: simplify(line, 0.8) });
 }
 const ends = new Set(lines.flatMap((l) => [l.a, l.b])), num = new Map([...ends].map((n, i) => [n, i]));
 
@@ -212,16 +276,23 @@ const around = raw.filter((e) => e.tags?.building && !mine.has(e.type[0] + e.id)
 const roads = raw.filter((e) => /^(primary|secondary|tertiary|residential|unclassified)$/.test(e.tags?.highway || '')).map((e) => ({ name: e.tags.name || '', big: /^(primary|secondary)$/.test(e.tags.highway), line: simplify(e.geometry.map(xy), 1.2) })).filter((r) => r.line.some((p) => near(p, 110)));
 const fields = raw.filter((e) => e.type === 'way' && /^(pitch|park)$/.test(e.tags?.leisure || '')).map((e) => simplifyRing(e.geometry.slice(0, -1).map(xy), 1.2)).filter((r) => r.length > 2 && near(mid(r), 60));
 const plazas = ways.filter((w) => w.tags.area === 'yes').map((w) => simplifyRing(w.geometry.slice(0, -1).map(xy), 0.8)).filter((r) => r.length > 2 && near(mid(r), 60));
+/* Ground heights for the picture: every 20 meters from the southwest corner, row by row. Each is two base-36 digits of decimeters above `low`. */
+const GRID = { x: -1180, y: -1200, step: 20, w: 138, h: 121, low: 155 };
+let ground = '';
+for (let j = 0; j < GRID.h; j++) for (let i = 0; i < GRID.w; i++) {
+  let s = 0, n = 0; for (const u of [-6, 0, 6]) for (const v of [-6, 0, 6]) { s += height([GRID.x + i * GRID.step + u, GRID.y + j * GRID.step + v]); n++; }
+  const d = Math.round((s / n - GRID.low) * 10); if (d < 0 || d > 1295) throw new Error('height out of range'); ground += d.toString(36).padStart(2, '0');
+}
 const data = {
   places: places.map((p) => ({ id: p.id, name: p.name, kind: p.kind, ...(p.aka ? { aka: p.aka.split(',') } : {}), h: +p.high.toFixed(1), shapes: p.shapes.map((s) => flat(oneRing(s, 0.7))),
     way: [...p.way.filter(([n]) => num.has(n)).reduce((m, [n, s]) => m.set(num.get(n), Math.min(m.get(num.get(n)) ?? 1e9, Math.round(s))), new Map())].flat() })),
   nodes: flat([...ends].map((n) => pts[n])),
-  /* from, to, tenths of a second, meters, 1 for stairs or 2 for crossing an open plaza, then the points between */
-  paths: lines.map((l) => [num.get(l.a), num.get(l.b), Math.round(l.s * 10), Math.round(l.m), l.steps ? 1 : l.open ? 2 : 0, ...flat(l.line.slice(1, -1))]),
-  around: around.map((b) => [Math.round(b.h), ...flat(b.r)]), roads: roads.map((r) => [r.big ? 1 : 0, r.name, ...flat(r.line)]), fields: fields.map(flat), plazas: plazas.map(flat)
+  /* from, to, tenths of a second, meters, 1 for stairs or 2 for crossing an open plaza, tenths of a second going back, decimeters up, decimeters down, then the points between */
+  paths: lines.map((l) => [num.get(l.a), num.get(l.b), Math.round(l.s * 10), Math.round(l.m), l.steps ? 1 : l.open ? 2 : 0, Math.round(l.back * 10), Math.round(l.up * 10), Math.round(l.down * 10), ...flat(l.line.slice(1, -1))]),
+  around: around.map((b) => [Math.round(b.h), ...flat(b.r)]), roads: roads.map((r) => [r.big ? 1 : 0, r.name, ...flat(r.line)]), fields: fields.map(flat), plazas: plazas.map(flat), ground: { ...GRID, z: ground }
 };
-const text = `/* Made by tools/build-campus.js. Map data © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright */\nwindow.CAMPUS_DATA = ${JSON.stringify(data)};\n`;
-fs.writeFileSync(process.argv[3], text);
+const text = `/* Made by tools/build-campus.js. Map data © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright. Heights from the US Geological Survey 3D Elevation Program. */\nwindow.CAMPUS_DATA = ${JSON.stringify(data)};\n`;
+fs.writeFileSync(process.argv[4], text);
 console.log(`${places.length} places, ${lines.length} paths, ${ends.size} junctions, ${around.length} other buildings, ${roads.length} roads, ${fields.length} fields, ${Math.round(text.length / 1024)} KB`);
 console.log('No mapped door:', places.filter((p) => !p.doors).map((p) => `${p.name} (${Math.min(...p.way.map((w) => w[1])).toFixed(0)} s)`).join(', '));
 console.log('No route:', bad.length ? bad.length + ' ' + bad.slice(0, 5).join('; ') : 'none');

@@ -532,7 +532,7 @@
             <div id="map-wait" class="absolute inset-0 grid place-items-center p-6 text-center text-muted"></div>
             <div id="map-info" class="absolute inset-x-2 bottom-2 flex items-center gap-3 rounded-lg border border-[var(--frame)] bg-sheet py-2 pl-4 pr-1 sm:right-auto sm:max-w-md" role="status" hidden></div>
           </div>
-          <p class="px-2 pb-1 pt-2 text-xs text-muted">Drag to move, pinch or scroll to zoom, and use two fingers or a right-drag to turn. Tap a building to walk there. Map data © <a class="underline" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
+          <p class="px-2 pb-1 pt-2 text-xs text-muted">Drag to move, pinch or scroll to zoom, and use two fingers or a right-drag to turn. Tap a building to walk there. Hills are drawn taller than they are, with a line for every 10 feet. Map data © <a class="underline" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Heights from the US Geological Survey.</p>
         </div>
         <div class="min-w-0 space-y-3 lg:space-y-4">
           <div class="du">
@@ -559,7 +559,7 @@
             <h2 class="title">Walking</h2>
             <label class="mt-1 block"><span class="mb-1 block text-sm text-muted">My pace</span><select id="map-pace" class="field"><option value="slow">Relaxed</option><option value="normal">Average</option><option value="fast">Fast</option></select></label>
             <label class="mt-2 flex min-h-11 items-center gap-3"><input id="map-stairs" type="checkbox" class="check">Avoid outdoor stairs</label>
-            <p class="mt-2 text-sm text-muted">Times are estimates from door to door. They don’t count hills, waiting for lights, or getting to your room, so allow a few more minutes.</p>
+            <p class="mt-2 text-sm text-muted">Times are estimates from door to door. They count hills, but not waiting for lights or getting to your room, so allow a few more minutes.</p>
           </div>
         </div>
       </div>
@@ -1942,7 +1942,7 @@ function renderAppCard() {
    one, or else it's worked out from the room.
    ============================================================ */
 const hasMap = !published;
-const CAMPUS_FILES = ['campus-data.js?v=1', 'campus.js?v=1'];
+const CAMPUS_FILES = ['campus-data.js?v=2', 'campus.js?v=2'];
 let campusLoad = null, mapScene, mapTheme = null, mapDay = null, mapPick = null, mapShown = ''; /* mapPick: { leg } or { from, to } */
 function loadCampus() {
   if (!campusLoad) campusLoad = (async () => {
@@ -1956,7 +1956,9 @@ const garage = () => (state.campus && window.Campus.byId[state.campus.garage] ? 
 const walk = (a, b) => window.Campus.route(a, b, { pace: state.campus?.pace, noStairs: state.campus?.noStairs });
 const walkMins = (r) => (r.secs < 20 ? 0 : Math.ceil(r.secs / 60));
 const walkText = (r) => (walkMins(r) ? `${walkMins(r)} min` : 'Next door');
-const walkDetail = (r) => (walkMins(r) ? `${r.meters < 160 ? `${Math.max(50, Math.round((r.meters * 3.281) / 50) * 50)} feet` : `${(r.meters / 1609).toFixed(r.meters < 1600 ? 2 : 1)} miles`}${r.stairs ? ', with outdoor stairs' : ''}` : 'The buildings share a door or wall');
+const feet = (m) => Math.round((m * 3.281) / 5) * 5;
+const climbText = ({ up, down }) => { const bits = [feet(up) >= 10 && `up ${feet(up)} feet`, feet(down) >= 10 && `down ${feet(down)}${feet(up) >= 10 ? '' : ' feet'}`].filter(Boolean); return bits.length ? `, ${bits.join(' and ')}` : ''; };
+const walkDetail = (r) => (walkMins(r) ? `${r.meters < 160 ? `${Math.max(50, Math.round((r.meters * 3.281) / 50) * 50)} feet` : `${(r.meters / 1609).toFixed(r.meters < 1600 ? 2 : 1)} miles`}${climbText(r)}${r.stairs ? ', with outdoor stairs' : ''}` : 'The buildings share a door or wall');
 const clockAt = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const classesOn = (day) => blocksOn(day, state.blocks.filter((b) => b.kind === 'class'));
 function classDay(from, dir) { for (let i = 0, d = from; i < 130; i++, d = addDays(d, dir)) if (classesOn(d).length) return d; return null; }
@@ -2051,7 +2053,7 @@ function renderMap() {
     const first = !mapShown; mapShown = sig;
     mapScene.show(stops, routes);
     const pts = routes.filter((r) => r.on).flatMap((r) => r.line), ends = one ? [one.from, one.to] : [...stops.keys()];
-    if (ends.length) mapScene.fit([...pts, ...ends.map((id) => window.Campus.byId[id].at)], first);
+    if (ends.length) mapScene.fit([...pts, ...ends.map((id) => window.Campus.byId[id].at)], first, one ? info.offsetHeight + 8 : 0);
   }
   if (mapTheme !== state.theme) { mapTheme = state.theme; mapScene.recolor(); }
 }

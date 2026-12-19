@@ -24,6 +24,7 @@ Opened anywhere other than claude.ai, `window.claude` is absent. There the page 
 7. An End semester button that rolls graded classes into the cumulative GPA, what-if grades, and an app for their phone.
 8. Class times on the schedule, exams with a study plan, a GPA goal, a page for each class, and correct two-week pay periods.
 9. A 3D campus map of the University of Cincinnati's Uptown campus, with walk times between classes and back to their garage.
+10. Real hills on the campus map, counted in the walk times.
 
 The user's computer runs Windows, and their time zone is America/Indianapolis. They are in a university rocketry club, so engineering vocabulary is fine.
 
@@ -60,10 +61,14 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 ## Campus map
 
 - `campus.js` finds routes and draws the map with plain WebGL, with no library. `campus-data.js` holds the buildings and footpaths. `loadCampus()` adds both the first time the map is opened. Neither holds nor sends planner data. The map is hidden on claude.ai (`hasMap`), because those files aren't there.
-- `tools/build-campus.js` makes `campus-data.js` from OpenStreetMap, and its first lines say how to run it. Its license requires the "OpenStreetMap contributors" credit to stay on the page. Never change a place's id, because saved classes and garages use them.
+- `tools/build-campus.js` makes `campus-data.js` from OpenStreetMap and US Geological Survey ground heights (3DEP, public domain), and its first lines say how to run it. OpenStreetMap's license requires the "OpenStreetMap contributors" credit to stay on the page. Never change a place's id, because saved classes and garages use them.
 - After changing either file, raise its `?v=` number in both `CAMPUS_FILES` (`index.html`) and `OWN` (`sw.js`), and raise `CACHE`.
 - A class time's building is worked out from its room by `guess()`. If the user picks one it's saved as `place` on the block, where `off` means it isn't on this map. Changing the room clears `place`.
-- Times are door to door at 1.35 meters a second, with extra for outdoor stairs, street crossings and buildings with no mapped door, and are rounded up to a minute. Hills, traffic lights and the walk inside a building aren't counted, and the page says so.
+- Times are door to door at 1.35 meters a second on the flat, with extra for outdoor stairs, street crossings and buildings with no mapped door, and are rounded up to a minute. Traffic lights and the walk inside a building aren't counted, and the page says so.
+- Slopes change the speed by Tobler's hiking function (`onSlope()` in the build script), so a walk and its return can take different times. Never assume they match. Grades are held to 15%, because steeper ones are usually a wall beside the path.
+- The survey measured bare ground, so bridges and tunnels get their heights from where they meet the ground (`deckHeight`).
+- `ground(x, y)` in `campus.js` is the height everything is drawn at, 1.6 times as tall as it really is (`HILL`), and the page says hills are drawn taller. Anything lying on the ground goes through `drape()`. Contour lines are every 10 feet. Climbs on the page are real feet, not drawn ones.
+- `fit()` is given the height of the walk's card, so the card never covers the end of a route.
 - `renderMap()` does nothing unless the map is open. It redraws the 3D picture only when the stops or routes change (`mapShown`), and the animation stops when the map is off screen. In light mode, shadows are blue rather than grey.
 
 ## Semesters and what-if grades

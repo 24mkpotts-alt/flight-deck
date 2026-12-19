@@ -6,4 +6,4 @@ Open it at https://24mkpotts-alt.github.io/flight-deck/
 
 To use it as a phone app, open that page on your phone and look under Settings, Phone app. It also opens without internet.
 
-The planner is all in `index.html`; `sw.js`, `app.webmanifest` and the icons are for the phone app, and `campus.js`, `campus-data.js` and `tools` are for the campus map. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License. Data stays in your browser unless you sign in to sync it between devices, and you can export a backup from Settings. See `CLAUDE.md` for how it's built.
+The planner is all in `index.html`; `sw.js`, `app.webmanifest` and the icons are for the phone app, and `campus.js`, `campus-data.js` and `tools` are for the campus map. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License. Ground heights are from the US Geological Survey's 3D Elevation Program. Data stays in your browser unless you sign in to sync it between devices, and you can export a backup from Settings. See `CLAUDE.md` for how it's built.
