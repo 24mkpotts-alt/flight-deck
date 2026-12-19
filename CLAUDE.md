@@ -31,11 +31,13 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - `schedule`: weekly strips of work shifts and study time ("blocks"), reminder settings, and an `.ics` export for phone calendars.
 - `focus`: the task list and the Pomodoro dial.
 - `bills`, labeled **Money**: the bill tracker and the paycheck calculator. The internal key stays `bills` so old saved data still loads.
+- `settings`: account and sync, theme and motion, privacy, a pointer to reminders, backup, and erasing the device. On a laptop it's in the side menu. On a phone it's the icon at the top right, because a sixth button doesn't fit the bottom bar at 320 pixels.
 
 ## Data
 
 - Saved under the `localStorage` key `my-planner-v1`. Never rename this key or any item ids, because saved data and synced documents depend on them.
 - `clean(raw)` is the only way data enters `state`, whether from old saves, imports or sync. When adding a field, give it a default and a validation there, and older data must still load.
+- Fields that belong to the device or the sign-in are listed in `DEVICE`. They stay out of sync and backups, and `keepDevice()` carries them across an import. Add any new per-device setting there.
 - The lists are `assignments`, `courses`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs) and `pay` (the paycheck inputs).
 - Dates are local `YYYY-MM-DD` strings, never `toISOString()`.
 - A monthly bill is one record with per-month `paid` and `amounts`. A weekly block is one record with `skip` dates and an `until` date.
@@ -46,10 +48,13 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - The user chose Firebase as the main copy for the GitHub Pages site. A custom domain and a nightly backup to a family Unraid server were discussed and put off.
 - `FIREBASE` in `index.html` holds the web config. While it is `null`, the sign-in button is hidden and nothing from Firebase loads. The config is not a secret. A service account key is, and must never go in this repository.
 - `firestore.rules` is what keeps the data private. The file is a copy: changing it does nothing until it is pasted into the Firebase console and published.
-- The compat SDK is pinned in `FIREBASE_SDK` and loads only when the user is signed in or opens the Sync window. Its calls match claude.ai's `db`, so `follow()`, `merge()` and `push()` serve both.
-- `state.account` is `<projectId>/<uid>` and says whose planner `state.base` describes. `base` must never be used against a different account, or missing documents would look like deletions. `connect()` checks this. `account`, `signedIn` and `base` stay out of backups.
+- The compat SDK is pinned in `FIREBASE_SDK` and loads only when the user is signed in or the sign-in screen is up. Its calls match claude.ai's `db`, so `follow()`, `merge()` and `push()` serve both.
+- `state.account` is `<projectId>/<uid>` and says whose planner `state.base` describes. `base` must never be used against a different account, or missing documents would look like deletions. `connect()` checks this, and signing in with a different account means erasing the device's copy first.
 - If the remote `settings` document is missing, the store was emptied, so `merge()` uploads everything again rather than deleting it locally.
-- Signing out keeps the planner on the device and reloads the page. A new web address, such as a custom domain, has to be added in Firebase under Authentication, Settings, Authorized domains.
+- The sign-in screen (`#wall`, decided by `walled()`) covers the planner whenever nobody is signed in. A device that has never been signed in can skip it (`guest`). One that holds somebody's planner can't. While it's up, toasts and reminders are held back because they name things in the planner. It hides the saved copy but doesn't encrypt it, so don't describe it as more than that.
+- "Ask me to sign in each time" (`askSignIn`) uses Firebase's session persistence, so closing the tab signs the user out.
+- "Sign out" keeps a copy on the device behind the sign-in screen. "Sign out and erase" waits for sync, warns about anything not uploaded, then clears `localStorage`. `erased` stops anything writing it back, and other open tabs reload.
+- Signing out reloads the page. A new web address, such as a custom domain, has to be added in Firebase under Authentication, Settings, Authorized domains.
 
 ## Paycheck math (`paycheck()`)
 
@@ -65,7 +70,7 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - Colors are CSS variables at the top. Dark is the default: a near-black panel with a cyan `--hud` color. Each section has its own color: home is white or ink, school is cyan, shifts are magenta, study and focus are green, and bills or money are amber. Light mode has the same structure without the glow.
 - Panels use `.du` (a display unit), with corner brackets drawn by `::before` and an animatable `--l` custom property.
 - Motion follows these rules. One start-up sequence (`boot()`) plays per browser session. Tab switches call `goTo()`: the old section gets `.leave`, a scan line sweeps across `main`, and then `enterSection()` adds `.enter` so the panels unfold. Dials use `drawGauge()`, which updates the needle in place rather than redrawing. Numbers use `countUp()`. Checking something off calls `burst()`.
-- Everything respects `prefers-reduced-motion`. `calm` skips the JavaScript animations, and a CSS rule removes the rest.
+- Everything respects `prefers-reduced-motion`. `calm` skips the JavaScript animations, and a CSS rule removes the rest. Turning off Animations in Settings does the same through the `calm` class.
 - Copy is in sentence case with plain verbs and no ALL-CAPS labels. Errors say what happened and how to fix it.
 
 ## Safety rules the code follows

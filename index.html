@@ -46,7 +46,7 @@
     --home: #E9EFF2; --school: #4FD8EB; --shift: #F08BE8; --study: #5CE08F; --bills: #FFB52E;
     --on: #04101A;
   }
-  [data-view="home"]     { --c: var(--home); }
+  [data-view="home"], [data-view="settings"] { --c: var(--home); }
   [data-view="school"]   { --c: var(--school); }
   [data-view="schedule"] { --c: var(--shift); }
   [data-view="focus"]    { --c: var(--study); }
@@ -221,17 +221,20 @@
   @keyframes fade { from { opacity: 0; } }
 
   /* Start-up */
-  #boot { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; cursor: pointer;
+  #boot, #wall { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem;
     background: var(--panel); background-image: radial-gradient(circle at 50% 42%, var(--haze), transparent 60%), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
     background-size: 100% 100%, 32px 32px, 32px 32px; color: var(--panel-ink); }
-  #boot svg { width: min(58vw, 260px); overflow: visible; animation: rings-in .9s cubic-bezier(.2, .8, .2, 1) both; }
-  #boot circle, #boot path { fill: none; stroke: var(--hud); transform-box: fill-box; transform-origin: center; }
-  #boot .a { stroke-width: 1.5; stroke-dasharray: 2 6; animation: spin 14s linear infinite; }
-  #boot .b { stroke-width: 6; stroke-dasharray: 60 22 8 22; opacity: .75; animation: spin 5s linear infinite reverse; }
-  #boot .c { stroke-width: 1; stroke-dasharray: 140 40; animation: spin 3s linear infinite; }
-  #boot .d { stroke-width: 2; animation: draw 1.1s .2s cubic-bezier(.4, 0, .2, 1) both; stroke-dasharray: 100; }
-  #boot .core { fill: var(--hud); stroke: none; opacity: .9; animation: core 1.6s ease-in-out infinite; filter: drop-shadow(0 0 10px var(--hud)); }
-  #boot .name { font-family: "Oxanium Variable", sans-serif; font-size: 1.75rem; font-weight: 700; letter-spacing: .04em; animation: decode .9s .25s cubic-bezier(.2, .8, .2, 1) backwards; }
+  :is(#boot, #wall) svg { width: min(58vw, 260px); overflow: visible; animation: rings-in .9s cubic-bezier(.2, .8, .2, 1) both; }
+  :is(#boot, #wall) circle, :is(#boot, #wall) path { fill: none; stroke: var(--hud); transform-box: fill-box; transform-origin: center; }
+  :is(#boot, #wall) .a { stroke-width: 1.5; stroke-dasharray: 2 6; animation: spin 14s linear infinite; }
+  :is(#boot, #wall) .b { stroke-width: 6; stroke-dasharray: 60 22 8 22; opacity: .75; animation: spin 5s linear infinite reverse; }
+  :is(#boot, #wall) .c { stroke-width: 1; stroke-dasharray: 140 40; animation: spin 3s linear infinite; }
+  :is(#boot, #wall) .d { stroke-width: 2; animation: draw 1.1s .2s cubic-bezier(.4, 0, .2, 1) both; stroke-dasharray: 100; }
+  :is(#boot, #wall) .core { fill: var(--hud); stroke: none; opacity: .9; animation: core 1.6s ease-in-out infinite; filter: drop-shadow(0 0 10px var(--hud)); }
+  :is(#boot, #wall) .name { font-family: "Oxanium Variable", sans-serif; font-size: 1.75rem; font-weight: 700; letter-spacing: .04em; animation: decode .9s .25s cubic-bezier(.2, .8, .2, 1) backwards; }
+  #boot { cursor: pointer; }
+  #wall { --c: var(--hud); overflow-y: auto; padding: 1.5rem; text-align: center; }
+  #wall svg { width: min(40vw, 170px); flex-shrink: 0; }
   #boot ol { min-height: 9rem; text-align: center; color: var(--panel-muted); font-size: .95rem; line-height: 1.8; }
   #boot li { width: fit-content; margin-inline: auto; white-space: nowrap; animation: type .45s steps(24, end) backwards; animation-delay: calc(var(--i) * .22s + .55s); }
   #boot li:last-child { color: var(--hud); font-weight: 700; }
@@ -254,6 +257,7 @@
   @keyframes sweep-l { from { left: 100%; opacity: 1; } 85% { opacity: 1; } to { left: 0; opacity: 0; } }
   .pay-mode[aria-pressed="true"] { background: var(--c-soft); color: var(--ink); }
   .pay-mode[aria-pressed="false"] { color: var(--muted); }
+  .calm *, .calm *::before, .calm *::after { transition: none !important; animation: none !important; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } #boot { display: none !important; } }
 </style>
 </head>
@@ -269,6 +273,20 @@
   <ol id="boot-lines"></ol>
 </div>
 
+<div id="wall" role="main" aria-labelledby="wall-title" hidden>
+  <svg viewBox="-110 -110 220 220" aria-hidden="true">
+    <circle class="a" r="104"/><circle class="b" r="88"/><circle class="d" r="72" pathLength="100"/><circle class="c" r="58"/>
+    <path class="a" d="M0 -40V-30M0 30V40M-40 0H-30M30 0H40"/><circle class="core" r="18"/>
+  </svg>
+  <h1 id="wall-title" class="name">Flight deck</h1>
+  <p id="wall-text" class="max-w-sm leading-relaxed text-panel-muted"></p>
+  <div class="flex w-full max-w-xs flex-col gap-2">
+    <button id="sign-in" class="btn-solid w-full" data-act="sign-in" disabled>Sign in with Google</button>
+    <button id="wall-skip" class="quiet text-panel-muted" data-act="use-guest">Use without an account</button>
+  </div>
+  <p id="wall-error" role="alert" class="max-w-sm text-danger" hidden></p>
+</div>
+
 <svg width="0" height="0" class="absolute" aria-hidden="true">
   <defs>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4 20 7.500 8.500 19 4 20z M14 6.500 17.500 10"/></symbol>
@@ -280,18 +298,18 @@
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11l4.500 4.500L16.500 11M4 19.500h16"/></symbol>
     <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.500a4.500 4.500 0 0 1-.4-9A6 6 0 0 1 18 11a3.800 3.800 0 0 1-.5 7.500z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.500"/><circle cx="9" cy="17" r="2.500"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-9 9M17 14v5H5V7h5"/></symbol>
   </defs>
 </svg>
 
-<div class="mx-auto max-w-7xl px-2.5 lg:flex lg:gap-6 lg:px-6 lg:py-7">
+<div id="app" class="mx-auto max-w-7xl px-2.5 lg:flex lg:gap-6 lg:px-6 lg:py-7">
 
   <header class="flex items-center justify-between px-1.5 pt-[max(.5rem,env(safe-area-inset-top))] text-panel-ink lg:hidden">
     <span class="display text-lg font-bold">Flight deck</span>
     <span class="flex">
-      <button class="inline-grid size-11 place-items-center" data-act="sync" data-sync-btn hidden><svg class="ico size-5"><use href="#i-cloud"/></svg></button>
-      <button class="inline-grid size-11 place-items-center" data-act="backup" aria-label="Export or import backup"><svg class="ico size-5"><use href="#i-save"/></svg></button>
       <button class="inline-grid size-11 place-items-center" data-act="theme" data-theme-btn><svg class="ico size-5"><use href="#i-moon"/></svg></button>
+      <button class="inline-grid size-11 place-items-center rounded-lg aria-[current=page]:bg-[var(--cap)]" data-go="settings" aria-label="Settings"><svg class="ico size-5"><use href="#i-settings"/></svg></button>
     </span>
   </header>
 
@@ -303,10 +321,10 @@
       <button class="key" style="--lamp:var(--shift)" data-go="schedule"><span class="lamp"></span>Schedule</button>
       <button class="key" style="--lamp:var(--study)" data-go="focus"><span class="lamp"></span><span id="focus-tab"></span></button>
       <button class="key" style="--lamp:var(--bills)" data-go="bills"><span class="lamp"></span>Money</button>
+      <button class="key hidden lg:flex" style="--lamp:var(--home)" data-go="settings"><span class="lamp"></span>Settings</button>
     </nav>
     <div class="hidden text-panel-ink lg:mt-8 lg:flex lg:flex-col lg:items-start">
-      <button class="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:underline" data-act="sync" data-sync-btn hidden><svg class="ico size-5 shrink-0"><use href="#i-cloud"/></svg><span data-sync-label></span></button>
-      <button class="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:underline" data-act="backup"><svg class="ico size-5 shrink-0"><use href="#i-save"/></svg>Export / import backup</button>
+      <button class="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:underline" data-go="settings" data-sync-btn hidden><svg class="ico size-5 shrink-0"><use href="#i-cloud"/></svg><span data-sync-label></span></button>
       <button class="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:underline" data-act="theme" data-theme-btn><svg class="ico size-5 shrink-0"><use href="#i-moon"/></svg><span data-theme-label></span></button>
     </div>
   </div>
@@ -534,6 +552,50 @@
         </div>
       </div>
     </section>
+
+    <!-- SETTINGS -->
+    <section id="v-settings" aria-labelledby="h-settings" hidden>
+      <h1 id="h-settings" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink lg:pt-0 lg:text-3xl">Settings</h1>
+      <div class="grid items-start gap-3 lg:grid-cols-2 lg:gap-4">
+        <div class="du">
+          <h2 class="title">Account and sync</h2>
+          <div id="set-account"></div>
+        </div>
+        <div class="du">
+          <h2 class="title">Look and motion</h2>
+          <div class="mt-1 flex gap-2" role="group" aria-label="Theme">
+            <button class="pay-mode btn flex-1" data-act="set-theme" data-theme="dark">Dark</button>
+            <button class="pay-mode btn flex-1" data-act="set-theme" data-theme="light">Light</button>
+          </div>
+          <div class="mt-5 space-y-4">
+            <label class="flex min-h-11 items-start gap-3"><input id="set-motion" type="checkbox" class="check mt-0.5"><span><span class="block font-bold">Animations</span><span class="mt-0.5 block text-sm text-muted">Moving panels, dials and tab changes. Always off if your device is set to reduce motion.</span></span></label>
+            <label class="flex min-h-11 items-start gap-3"><input id="set-startup" type="checkbox" class="check mt-0.5"><span><span class="block font-bold">Start-up sequence</span><span class="mt-0.5 block text-sm text-muted">Plays the first time you open the planner in a browser window.</span></span></label>
+          </div>
+        </div>
+        <div class="du" id="set-privacy">
+          <h2 class="title">Privacy</h2>
+          <div class="mt-1 space-y-4">
+            <label class="flex min-h-11 items-start gap-3"><input id="set-ask" type="checkbox" class="check mt-0.5"><span><span class="block font-bold">Ask me to sign in each time</span><span class="mt-0.5 block text-sm text-muted">Good for a computer other people use. Closing the tab signs you out here, and you’ll need internet to open your planner.</span></span></label>
+            <p class="border-t border-line pt-4 text-sm text-muted">The sign-in screen hides the copy saved in this browser but doesn’t encrypt it. On a computer that isn’t yours, sign out and erase when you’re done.</p>
+          </div>
+        </div>
+        <div class="du">
+          <h2 class="title">Reminders</h2>
+          <p id="set-reminders" class="mt-1 text-muted"></p>
+          <button class="btn-line mt-4" data-go="schedule">Change on Schedule</button>
+        </div>
+        <div class="du">
+          <h2 class="title">Backup</h2>
+          <p class="mt-1 text-muted">A backup is a file with everything in your planner. Anyone who has the file can read it.</p>
+          <button class="btn-line mt-4" data-act="backup"><svg class="ico size-5"><use href="#i-save"/></svg>Export or import</button>
+        </div>
+        <div class="du" id="set-erase">
+          <h2 class="title">Erase this device</h2>
+          <p id="set-erase-text" class="mt-1 text-muted"></p>
+          <button id="set-erase-btn" class="btn-line mt-4 text-danger" data-act="erase"></button>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -583,7 +645,10 @@ function when(s) {
    ============================================================ */
 const GRADES = { 'A+': 4, 'A': 4, 'A-': 3.7, 'B+': 3.3, 'B': 3, 'B-': 2.7, 'C+': 2.3, 'C': 2, 'C-': 1.7, 'D+': 1.3, 'D': 1, 'D-': 0.7, 'F': 0 };
 const canParse = (u) => { try { new URL(u); return true; } catch (e) { return false; } };
-const VIEWS = ['home', 'school', 'schedule', 'focus', 'bills'];
+const VIEWS = ['home', 'school', 'schedule', 'focus', 'bills', 'settings'];
+/* Belongs to this device or this sign-in, so it stays out of backups and sync. */
+const DEVICE = ['view', 'timer', 'base', 'account', 'signedIn', 'askSignIn', 'guest', 'motion', 'startup'];
+const keepDevice = (to, from) => { for (const k of DEVICE) to[k] = from[k]; return to; };
 const PRIORITY = { high: 0, medium: 1, low: 2 };
 const LENGTH = { focus: 25 * 60, break: 5 * 60 };
 
@@ -610,6 +675,9 @@ function clean(raw) {
     base: Object.fromEntries(Object.entries(raw.base && typeof raw.base === 'object' ? raw.base : {}).filter(([, v]) => typeof v === 'string')),
     account: typeof raw.account === 'string' && /^[\w:.-]+\/[\w-]+$/.test(raw.account) ? raw.account : null, /* whose planner `base` describes */
     signedIn: raw.signedIn === true,
+    askSignIn: raw.askSignIn === true, /* sign in again for every new tab */
+    guest: raw.guest === true,         /* chose to use the planner without an account */
+    motion: raw.motion !== false, startup: raw.startup !== false,
     assignments: list(raw.assignments).filter((a) => text(a.title) && isDate(a.due))
       .map((a) => ({ id: id(a.id), title: text(a.title), course: text(a.course, 80), due: a.due, time: isTime(a.time) ? a.time : null, done: a.done === true, canvasId: text(a.canvasId) || null, link: typeof a.link === 'string' && /^https:\/\/[^\s/]+/.test(a.link) && canParse(a.link) ? a.link : null })),
     blocks: list(raw.blocks).filter((b) => text(b.title) && isDate(b.date) && isTime(b.start) && isTime(b.end) && b.start !== b.end)
@@ -658,7 +726,9 @@ function load() {
 }
 
 function save() { store_local(); schedulePush(); }
+let erased = false; /* set while this device is being erased, so nothing is written back */
 function store_local() {
+  if (erased) return;
   let ok = true;
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { ok = false; }
   $('#storage-warning').hidden = ok || syncState === 'on' || syncState === 'loading';
@@ -777,7 +847,7 @@ async function push() {
     schedulePush(retryIn);
   } else { retryIn = 2000; syncNote(''); schedulePush(50); }
 }
-function syncNote(text) { $('#sync-note').textContent = text; $('#sync-note').hidden = !text; renderSyncButton(); }
+function syncNote(text) { $('#sync-note').textContent = text; $('#sync-note').hidden = !text; renderSyncButton(); if (state.view === 'settings') keepFocus(renderSettings); }
 
 /* Keeps this page in step with one collection. Returns a function that stops it. */
 function follow(col, slow, off, opts) {
@@ -802,7 +872,7 @@ const slowNote = () => setTimeout(() => { if (syncState === 'loading') { syncSta
 
 async function startSync() {
   if (cloud) {
-    if (state.signedIn) loadFirebase().catch(() => { syncState = 'failed'; syncNote('Can’t reach sync right now, so changes stay on this device. Reload the page to try again.'); render(); });
+    if (state.signedIn && !walled()) loadFirebase().catch(() => { syncState = 'failed'; syncNote('Can’t reach sync right now, so changes stay on this device. Reload the page to try again.'); render(); });
     return;
   }
   if (!published) return;
@@ -817,7 +887,7 @@ async function startSync() {
   } catch (e) { off(); }
 }
 
-/* Google sign-in and Firestore. Loaded only if you're signed in or open the Sync window. */
+/* Google sign-in and Firestore. Loaded only if you're signed in or the sign-in screen is up. */
 let firebaseReady = null, person = null, unfollow = null;
 function loadFirebase() {
   return firebaseReady ||= (async () => {
@@ -828,6 +898,7 @@ function loadFirebase() {
     });
     const fb = window.firebase;
     if (!fb.apps.length) fb.initializeApp(FIREBASE);
+    if (state.askSignIn) fb.auth().setPersistence('session').catch(() => {});
     fb.auth().onAuthStateChanged((u) => (u ? connect(u) : disconnected()));
     return fb;
   })().catch((e) => { firebaseReady = null; throw e; });
@@ -835,15 +906,15 @@ function loadFirebase() {
 function connect(u) {
   const who = `${FIREBASE.projectId}/${u.uid}`;
   if (unfollow) { if (person.uid !== u.uid) location.reload(); return; }
-  if (state.account && state.account !== who) { /* never mix two people's planners without asking */
+  if (state.account && state.account !== who) { /* never show or copy one person's planner into another's account */
     state.signedIn = false; syncState = 'off'; store_local(); render();
-    openDialogAgain('Use a different account?', `<p>The planner on this device belongs to another account. If you continue, everything here is copied into the planner for ${esc(u.email || 'this account')}.</p>
-      <div class="mt-5 flex gap-3"><button class="btn-line flex-1" data-act="close">Cancel</button><button class="btn-solid flex-1" data-act="confirm">Continue</button></div>`);
-    dlg.onConfirm = () => { dlg.close(); state.account = null; connect(u); };
+    openDialogAgain('This planner belongs to another account', `<p class="[overflow-wrap:anywhere]">To open it, sign in with the account it was saved with. To use ${esc(u.email || 'this account')} here instead, erase this device’s copy first. Anything in it that hadn’t synced will be lost.</p>
+      <div class="mt-5 flex flex-col gap-3 sm:flex-row"><button class="btn-solid flex-1" data-act="not-me">Use the other account</button><button class="btn-line flex-1 text-danger" data-act="confirm">Erase and continue</button></div>`);
+    dlg.onConfirm = () => { dlg.close(); state = Object.assign(clean(null), { theme: state.theme, motion: state.motion, startup: state.startup, askSignIn: state.askSignIn }); connect(u); };
     return;
   }
   if (!state.account) state.base = {};
-  state.account = who; state.signedIn = true; person = u; syncState = 'loading';
+  state.account = who; state.signedIn = true; state.guest = false; person = u; syncState = 'loading';
   store_local(); render();
   const slow = slowNote();
   unfollow = follow(window.firebase.firestore().collection(`users/${u.uid}/planner`), slow, (e) => {
@@ -857,39 +928,47 @@ function disconnected() {
   if (!unfollow && !state.signedIn) return;
   if (unfollow) unfollow();
   unfollow = null; person = null; clearTimeout(pushTimer);
-  const asked = !state.signedIn;
   state.signedIn = false; syncState = 'off'; store_local();
-  syncNote(asked ? '' : 'You’ve been signed out, so changes stay on this device. Open Sync to sign in again.');
+  syncNote('');
   render();
 }
-function syncForm() {
-  const error = '<p id="sync-error" role="alert" class="mt-4 text-danger" hidden></p>';
-  if (person) {
-    openDialog('Sync', `<p class="[overflow-wrap:anywhere]">Signed in as ${esc(person.email || 'your Google account')}.</p>
-      <p class="mt-2 text-muted">${syncState === 'on' && $('#sync-note').hidden ? 'Your planner syncs to every device where you sign in here.' : 'Sync isn’t connected right now. Changes are saved on this device.'}</p>
-      <button class="btn-line mt-5 w-full" data-act="sign-out">Sign out</button>${error}`);
-    return;
-  }
-  openDialog('Sync', `<p>Sign in with Google to see the same planner on your phone and laptop. What’s on this device is added to your account.</p>
-    <button class="btn-solid mt-5 w-full" id="sign-in" data-act="sign-in" disabled>Sign in with Google</button>${error}`);
-  /* The sign-in window only opens straight from a tap, so the code for it has to be here already. */
-  loadFirebase().then(() => { const b = $('#sign-in'); if (b) b.disabled = false; }, () => syncError('Can’t reach Google right now. Check your connection, then close this and try again.'));
+/* The sign-in screen. It covers the planner until you sign in. A device that has never been
+   signed in can skip it; one holding somebody's planner can't. */
+const walled = () => cloud && !person && (state.account ? state.askSignIn || !state.signedIn : !state.guest);
+let wallUp = false;
+function updateWall() {
+  const up = walled(), opened = wallUp && !up;
+  $('#app').hidden = up; $('#wall').hidden = !up;
+  $('#wall-skip').hidden = !!state.account;
+  $('#wall-text').textContent = state.account ? 'Sign in to open your planner.' : 'Sign in to keep one planner on your phone and laptop, private to your Google account. Anything already on this device is added to it.';
+  if (up && !wallUp) { if (dlg.open) dlg.close(); hideToast(); prepareSignIn(); }
+  wallUp = up;
+  return opened;
 }
-function syncError(msg) { const e = $('#sync-error'); if (e) { e.textContent = msg; e.hidden = false; } }
+/* The Google window only opens straight from a tap, so the code for it has to be here already. */
+function prepareSignIn() {
+  const b = $('#sign-in');
+  wallError(''); b.disabled = true; b.textContent = 'Getting ready…';
+  loadFirebase().then(() => { b.disabled = false; b.textContent = 'Sign in with Google'; }, () => {
+    b.disabled = false; b.textContent = 'Try again';
+    wallError('Can’t reach Google right now. Check your connection, then try again.');
+  });
+}
+function wallError(msg) { $('#wall-error').textContent = msg; $('#wall-error').hidden = !msg; }
 async function signIn() {
+  if (!firebaseReady) return prepareSignIn();
   const fb = window.firebase, google = new fb.auth.GoogleAuthProvider();
   google.setCustomParameters({ prompt: 'select_account' });
-  $('#sync-error').hidden = true;
+  wallError('');
   const again = !!store; /* was connected earlier on this page: reload so nothing half-finished carries over */
   try {
     const { user } = await fb.auth().signInWithPopup(google);
-    if (dlg.open && $('#sign-in')) dlg.close();
     if (again && !unfollow) { state.signedIn = true; store_local(); return location.reload(); }
     connect(user);
     if (state.signedIn) toast('Signed in. Your planner now syncs.');
   } catch (e) {
     if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) return;
-    syncError({
+    wallError({
       'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this page, then try again.',
       'auth/unauthorized-domain': 'Firebase doesn’t allow sign-in from this web address yet. Add it in Firebase under Authentication, Settings, Authorized domains.',
       'auth/operation-not-allowed': 'Google sign-in is off. Turn it on in Firebase under Authentication, Sign-in method.',
@@ -898,12 +977,44 @@ async function signIn() {
     }[e.code] || 'Sign-in didn’t work. Check your connection and try again.');
   }
 }
-/* Everything stays on this device. Reloading drops any half-finished upload; it's sent next time you sign in. */
-async function signOut() {
+/* How many items here aren't in your account yet. */
+function unsynced() {
+  const mine = localDocs();
+  return [...mine].filter(([id, d]) => hash(d) !== state.base[id]).length + Object.keys(state.base).filter((id) => !mine.has(id)).length;
+}
+async function finishSync(ms) {
+  for (const end = Date.now() + ms; unsynced() && syncState === 'on' && Date.now() < end;) { push(); await new Promise((ok) => setTimeout(ok, 100)); }
+  if (unsynced()) { retryIn = 2000; schedulePush(retryIn); } /* the quick tries above shouldn't slow down the normal ones */
+  return unsynced();
+}
+/* Keeps a copy on this device, behind the sign-in screen. Reloading drops any half-finished upload; it's sent next time you sign in. */
+async function signOut(el) {
+  el.disabled = true;
+  await finishSync(3000);
   clearTimeout(pushTimer);
-  await Promise.race([push(), new Promise((ok) => setTimeout(ok, 3000))]).catch(() => {});
   state.signedIn = false; store_local();
-  try { await window.firebase.auth().signOut(); } catch (e) { state.signedIn = true; store_local(); return syncError('Couldn’t sign out. Try again.'); }
+  try { await window.firebase.auth().signOut(); } catch (e) { el.disabled = false; state.signedIn = true; store_local(); return toast('Couldn’t sign out. Try again.'); }
+  location.reload();
+}
+function eraseForm() {
+  openDialog(person ? 'Sign out and erase this device?' : 'Erase this device?', `<p>${person ? 'This removes your planner from this browser. It stays in your account and comes back when you sign in.' : 'This is the only copy of your planner, and erasing it can’t be undone. Export a backup first if you might want it.'}</p>
+    <div class="mt-5 flex gap-3"><button class="btn-line flex-1" data-act="close">Cancel</button><button class="btn-line flex-1 text-danger" data-act="erase-now">Erase</button></div>`);
+}
+async function eraseDevice(el) {
+  if (person) {
+    if (el.dataset.force === undefined) {
+      el.disabled = true; el.textContent = 'Checking sync…';
+      const left = await finishSync(8000);
+      if (!el.isConnected || !dlg.open) return; /* cancelled while checking */
+      if (left) {
+        return openDialogAgain('Some changes haven’t synced', `<p>${plural(left, 'change')} on this device ${left === 1 ? 'isn’t' : 'aren’t'} in your account yet. If you erase now, ${left === 1 ? 'it’s' : 'they’re'} lost for good. Check your connection and try again, or export a backup first.</p>
+          <div class="mt-5 flex gap-3"><button class="btn-line flex-1" data-act="close">Cancel</button><button class="btn-line flex-1 text-danger" data-act="erase-now" data-force>Erase anyway</button></div>`);
+      }
+    }
+    try { await window.firebase.auth().signOut(); } catch (e) { dlg.close(); return toast('Couldn’t sign out, so nothing was erased. Try again.'); }
+  }
+  erased = true;
+  try { for (const k of ['', '-checked', '-unreadable']) localStorage.removeItem(KEY + k); sessionStorage.removeItem(KEY + '-booted'); } catch (e) {}
   location.reload();
 }
 function renderSyncButton() {
@@ -1275,6 +1386,7 @@ function reminders() {
 let checkedAt = Date.now() - 30 * 60000;
 try { checkedAt = Math.max(checkedAt, +localStorage.getItem(KEY + '-checked') || 0); } catch (e) {}
 function checkReminders() {
+  if (walled()) return; /* they name what's in your planner */
   const now = Date.now();
   try { checkedAt = Math.max(checkedAt, +localStorage.getItem(KEY + '-checked') || 0); } catch (e) {}
   const due = reminders().filter((r) => r.ms > checkedAt && r.ms <= now);
@@ -1346,6 +1458,26 @@ function gpa() {
   return { value: credits ? points / credits : null, credits, waiting };
 }
 
+function renderSettings() {
+  const ok = syncState === 'on' && $('#sync-note').hidden;
+  $('#set-account').innerHTML = person
+    ? `<p class="[overflow-wrap:anywhere]">Signed in as <b>${esc(person.email || 'your Google account')}</b></p>
+       <p class="mt-1 text-sm text-muted">${ok ? 'Synced. Your planner is the same on every device where you sign in.' : 'Not synced right now. Changes are saved on this device.'}</p>
+       <button class="btn-line mt-4" data-act="sign-out">Sign out</button>
+       <p class="mt-2 text-sm text-muted">Signing out keeps a copy here, behind the sign-in screen.</p>`
+    : published ? `<p>${ok ? 'Your planner syncs to every device where you open this page signed in to your Claude account.' : 'Not synced right now. Changes are saved on this device.'}</p>`
+    : `<p>Your planner is saved only in this browser.</p>${cloud ? '<button class="btn-solid mt-4" data-act="open-sign-in">Sign in to sync</button>' : ''}`;
+  $('#set-privacy').hidden = !person;
+  $('#set-ask').checked = state.askSignIn;
+  $('#set-motion').checked = state.motion; $('#set-startup').checked = state.startup;
+  document.querySelectorAll('[data-act="set-theme"]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.theme === 'light') === (state.theme === 'light')));
+  const { days, time } = state.remind;
+  $('#set-reminders').textContent = days === null ? 'No reminders for assignments and bills.' : `Assignments and bills: ${days ? `${plural(days, 'day')} before` : 'the same day'}, at ${clockTime(time)}.`;
+  $('#set-erase').hidden = published;
+  $('#set-erase-text').textContent = person ? 'Signs you out and removes your planner from this browser. Your account keeps it.' : 'Removes your planner from this browser. There’s no other copy unless you’ve exported a backup.';
+  $('#set-erase-btn').textContent = person ? 'Sign out and erase' : 'Erase this device';
+}
+
 /* Keep keyboard focus on the same control after a list is redrawn. */
 function keepFocus(draw) {
   const was = document.activeElement, { act, id, day } = was.dataset || {};
@@ -1356,15 +1488,17 @@ function keepFocus(draw) {
 
 const render = () => keepFocus(drawAll);
 function drawAll() {
+  const opened = updateWall();
   document.body.dataset.view = state.view;
   for (const v of VIEWS) $('#v-' + v).hidden = v !== state.view;
   const entering = shownView !== null && shownView !== state.view && !booting;
   if (shownView !== null && !booting) shownView = state.view;
-  document.querySelectorAll('#tabs [data-go]').forEach((b) =>
+  document.querySelectorAll('#tabs [data-go], header [data-go]').forEach((b) =>
     b.dataset.go === state.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 
-  renderTheme(); renderHome(); renderSchool(); renderSchedule(); renderWork(); renderBills(); renderTimer();
-  if (entering) enterSection();
+  renderTheme(); renderHome(); renderSchool(); renderSchedule(); renderWork(); renderBills(); renderTimer(); renderSettings();
+  if (opened) shownView = state.view;
+  if (entering || (opened && !booting)) enterSection();
 }
 
 function renderTheme() {
@@ -1729,7 +1863,8 @@ function backupForm() {
 }
 
 async function exportBackup() {
-  const { view, timer, base, account, signedIn, ...data } = state;
+  const data = { ...state };
+  for (const k of DEVICE) delete data[k];
   const text = JSON.stringify({ app: 'my-planner', version: 1, ...data, lastExport: today() }, null, 2);
   if (!(await download(text, `flight-deck-backup-${today()}.json`, 'application/json'))) return;
   state.lastExport = today();
@@ -1743,20 +1878,21 @@ async function importBackup(file) {
   try { raw = JSON.parse(await file.text()); } catch (e) { return fail('That file can’t be read. Choose the .json file you exported from here.'); }
   if (!raw || !['assignments', 'courses', 'tasks', 'bills', 'blocks'].some((k) => Array.isArray(raw[k]))) return fail('That file isn’t a backup. Choose the .json file you exported from here.');
   const next = clean(raw);
-  next.view = state.view; next.timer = state.timer; next.base = state.base; next.account = state.account; next.signedIn = state.signedIn; next.theme = next.theme || state.theme;
+  keepDevice(next, state); next.theme = next.theme || state.theme;
   const found = [plural(next.assignments.length, 'assignment'), plural(next.courses.length, 'class', 'classes'), plural(next.tasks.length, 'task'), plural(next.bills.length, 'bill'), plural(next.blocks.length, 'scheduled block')].join(', ');
   openDialogAgain('Replace everything?', `<p>This backup has ${found}. Importing it replaces everything here now.</p>
     <div class="mt-5 flex gap-3"><button class="btn-line flex-1" data-act="close">Cancel</button><button class="btn-solid flex-1" data-act="confirm-import">Replace</button></div>`);
   dlg.onConfirm = () => {
     const old = state;
-    state = next; dlg.close(); commit();
-    toast('Backup imported.', { label: 'Undo', run: () => { old.timer = state.timer; old.view = state.view; old.base = state.base; old.account = state.account; old.signedIn = state.signedIn; state = old; commit(); } }, 12000);
+    state = keepDevice(next, state); dlg.close(); commit();
+    toast('Backup imported.', { label: 'Undo', run: () => { state = keepDevice(old, state); commit(); } }, 12000);
   };
 }
 const openDialogAgain = (title, body) => { if (dlg.open) dlg.close(); openDialog(title, body); };
 
 let toastTimer = null, toastRun = null;
 function toast(msg, action, ms = 7000) {
+  if (walled()) return;
   clearTimeout(toastTimer);
   toastRun = action ? action.run : null;
   $('#toast').innerHTML = `<span class="py-1.5 [overflow-wrap:anywhere]">${esc(msg)}</span>${action ? `<button class="min-h-9 shrink-0 font-bold underline underline-offset-4" data-act="toast">${esc(action.label)}</button>` : ''}`;
@@ -1775,9 +1911,14 @@ const ACT = {
   import: () => $('#import-file').click(),
   'confirm-import': () => dlg.onConfirm(),
   confirm: () => dlg.onConfirm(),
-  sync: syncForm,
   'sign-in': signIn,
+  'open-sign-in': () => { state.guest = false; commit(); },
+  'use-guest': () => { state.guest = true; commit(); },
+  'not-me': () => { dlg.close(); window.firebase.auth().signOut().catch(() => {}); },
   'sign-out': signOut,
+  erase: eraseForm,
+  'erase-now': eraseDevice,
+  'set-theme': (el) => { state.theme = el.dataset.theme; commit(); },
   close: () => dlg.close(),
   'dlg-delete': () => { dlg.close(); dlg.onDelete(); },
   toast: () => { const run = toastRun; hideToast(); if (run) run(); },
@@ -1917,11 +2058,19 @@ for (const ev of ['input', 'change']) $('#pay-form').addEventListener(ev, (e) =>
 $('#rem-days').addEventListener('change', (e) => { state.remind.days = e.target.value === '' ? null : +e.target.value; save(); });
 $('#rem-time').addEventListener('change', (e) => { if (e.target.value) { state.remind.time = e.target.value; save(); } });
 
+$('#set-motion').addEventListener('change', (e) => { state.motion = e.target.checked; applyMotion(); save(); });
+$('#set-startup').addEventListener('change', (e) => { state.startup = e.target.checked; save(); });
+$('#set-ask').addEventListener('change', (e) => {
+  state.askSignIn = e.target.checked; save();
+  if (person) window.firebase.auth().setPersistence(state.askSignIn ? 'session' : 'local').catch(() => {});
+});
+
 /* Keep two open tabs in step, instead of one overwriting the other. */
 addEventListener('storage', (e) => {
   if (e.key !== KEY) return;
+  if (e.newValue === null) { erased = true; return location.reload(); } /* erased from the other tab */
   const view = state.view;
-  state = load(); state.view = view;
+  state = load(); state.view = view; applyMotion();
   if (state.timer.endsAt) runTicker(); else cancelChime();
   render();
   if (cloud && state.signedIn && !person) startSync(); /* signed in from the other tab */
@@ -1949,7 +2098,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ne
    Everything here is skipped for people who turn off animation
    in their device settings.
    ============================================================ */
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let calm = false;
+function applyMotion() {
+  calm = !state.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.documentElement.classList.toggle('calm', calm);
+}
+applyMotion();
 let booting = false, shownView = null;
 
 /* Draws a dial once, then moves its needle, arc and number in place. */
@@ -2009,7 +2163,7 @@ function burst(el, color, big) {
 function boot() {
   let seen = false;
   try { seen = !!sessionStorage.getItem(KEY + '-booted'); sessionStorage.setItem(KEY + '-booted', '1'); } catch (e) {}
-  if (calm || seen) { shownView = state.view; return; }
+  if (calm || seen || !state.startup) { shownView = state.view; return; }
   booting = true;
   const t = today(), h = new Date().getHours(), month = t.slice(0, 7);
   const due = state.assignments.filter((a) => !a.done && dueAt(a) >= Date.now() && a.due < addDays(t, 7)).length;
@@ -2190,7 +2344,7 @@ function goTo(view) {
 /* Start */
 store_local();
 render();
-boot();
+if (!wallUp) boot();
 checkReminders();
 startSync();
 
