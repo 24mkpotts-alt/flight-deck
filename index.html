@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#3B4E5C">
+<meta name="theme-color" content="#050D14">
 <title>Flight deck</title>
-<meta name="claude:search" content="A personal student dashboard styled like an aircraft cockpit, with black instrument screens set in a blue-gray panel. Track assignments, a semester GPA, work shifts, study time, daily tasks and monthly bills, with a countdown to the next deadline, a calendar and a Pomodoro focus timer. Also called a school planner, study planner or homework tracker.">
+<meta name="claude:search" content="A personal student dashboard styled like an aircraft cockpit, styled as a glowing sci-fi heads-up display, with instrument panels that assemble on screen, spinning dials and a start-up sequence. Track assignments, a semester GPA, work shifts, study time, daily tasks and monthly bills, with a countdown to the next deadline, a calendar and a Pomodoro focus timer. Also called a school planner, study planner or homework tracker.">
 
 <script>
   /* Set the theme before anything paints. Night is the default. */
@@ -17,6 +17,7 @@
 </script>
 
 <!-- B612 is the typeface Airbus commissioned for cockpit screens. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/oxanium@5.3.1/index.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/b612@5.3.1/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/b612@5.3.1/700.css">
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
@@ -33,15 +34,17 @@
     --danger: #BC2418;
     --home: #14202A; --school: #00667E; --shift: #9A2393; --study: #1A7338; --bills: #8A5200;
     --on: #FFFFFF;
+    --frame: #93A8B6; --hud: #00667E; --glow: transparent; --sheen: transparent; --haze: rgb(255 255 255 / .35); --grid: rgb(20 32 42 / .05); --radar: rgb(0 102 126 / .12);
   }
   .dark {
     color-scheme: dark;
-    --panel: #3B4E5C;  --panel-ink: #F2F6F8; --panel-muted: #CDD9E0; --bezel: #1B252D;
-    --screen: #0A0F13; --well: #18222A;      --line: #28353F;
-    --ink: #E9EFF2;    --muted: #A0B1BD;     --cap: #1B252D;
+    --panel: #050D14;  --panel-ink: #E4F6FF; --panel-muted: #A3C6D4; --bezel: #1B3A4A;
+    --screen: #081620; --well: #0F2332;      --line: #1D3546;
+    --ink: #E4F6FF;    --muted: #93B5C4;     --cap: #0B1C28;
+    --frame: #1F4A5E; --hud: #5FE3FF; --glow: rgb(95 227 255 / .45); --sheen: rgb(95 227 255 / .06); --haze: rgb(40 150 200 / .22); --grid: rgb(95 227 255 / .05); --radar: rgb(95 227 255 / .14);
     --danger: #FF7B6E;
     --home: #E9EFF2; --school: #4FD8EB; --shift: #F08BE8; --study: #5CE08F; --bills: #FFB52E;
-    --on: #0A0F13;
+    --on: #04101A;
   }
   [data-view="home"]     { --c: var(--home); }
   [data-view="school"]   { --c: var(--school); }
@@ -56,6 +59,7 @@
 
   @theme inline {
     --font-sans: "B612", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Oxanium Variable", "B612", sans-serif;
     --color-panel: var(--panel);
     --color-panel-ink: var(--panel-ink);
     --color-panel-muted: var(--panel-muted);
@@ -84,9 +88,9 @@
 
   @layer components {
     /* A display unit: a screen set into the panel. */
-    .du { @apply min-w-0 rounded-xl border-[5px] border-bezel bg-sheet p-4 sm:p-6; }
+    .du { @apply relative min-w-0 rounded-md border bg-sheet p-4 sm:p-6; border-color: var(--frame); }
     /* Panel pushbuttons with a light bar that comes on for the open section. */
-    .key { @apply flex min-h-14 flex-1 flex-col items-center justify-center gap-1.5 rounded-lg text-xs font-bold lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:px-3.5 lg:text-[15px]; background: var(--cap); color: var(--muted); }
+    .key { @apply flex min-h-14 flex-1 flex-col items-center justify-center gap-1.5 rounded-lg text-xs font-bold lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:px-3.5 lg:text-[15px]; background: var(--cap); color: var(--muted); border: 1px solid var(--line); }
     .key .lamp { @apply h-1 w-7 rounded-full lg:h-5 lg:w-1; background: var(--line); }
     .key[aria-current="page"] { color: var(--ink); }
     .key[aria-current="page"] .lamp { background: var(--lamp); }
@@ -129,11 +133,130 @@
   .track .now { width: 2px; background: var(--ink); top: -3px; bottom: -3px; }
   svg text { font-family: "B612", sans-serif; }
   svg .digits { font-weight: 700; font-variant-numeric: tabular-nums; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  /* ---------- Heads-up display ---------- */
+  @property --l { syntax: "<length>"; inherits: false; initial-value: 14px; }
+  body {
+    background-image: radial-gradient(ellipse 90% 55% at 50% -8%, var(--haze), transparent 70%),
+      linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 100% 100%, 32px 32px, 32px 32px;
+    background-attachment: fixed;
+  }
+  .display, h1, h2, .title { font-family: "Oxanium Variable", "B612", sans-serif; letter-spacing: .01em; }
+  .du, #dlg { box-shadow: 0 12px 34px -20px var(--glow), inset 0 1px 0 var(--sheen); background-image: linear-gradient(180deg, var(--sheen), transparent 140px); }
+  /* Corner brackets: they grow on hover and draw in when a panel appears. */
+  .du::before, #dlg::before {
+    content: ""; position: absolute; inset: -1px; pointer-events: none; border-radius: inherit;
+    --b: linear-gradient(var(--hud) 0 0);
+    background: var(--b) 0 0 / var(--l) 2px, var(--b) 0 0 / 2px var(--l), var(--b) 100% 0 / var(--l) 2px, var(--b) 100% 0 / 2px var(--l),
+      var(--b) 0 100% / var(--l) 2px, var(--b) 0 100% / 2px var(--l), var(--b) 100% 100% / var(--l) 2px, var(--b) 100% 100% / 2px var(--l);
+    background-repeat: no-repeat; transition: --l .35s cubic-bezier(.2, .8, .2, 1);
+  }
+  #dlg::before { inset: 0; }
+  .du:hover::before { --l: 26px; }
+
+  /* A section opening: panels unfold top to bottom behind a scan line. */
+  .enter h1 { animation: decode .7s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .enter .du { animation: unfold .65s cubic-bezier(.2, .75, .15, 1) backwards; animation-delay: calc(var(--i, 0) * 90ms); }
+  .enter .du::before { animation: brackets .7s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 90ms + .25s); }
+  .enter .du::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; pointer-events: none; z-index: 2;
+    background: var(--hud); box-shadow: 0 0 14px 2px var(--glow);
+    animation: scan .65s cubic-bezier(.2, .75, .15, 1) both; animation-delay: calc(var(--i, 0) * 90ms);
+  }
+  .enter .row { animation: slide-in .45s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 90ms + .3s); }
+  @keyframes decode { from { opacity: 0; letter-spacing: .4em; filter: blur(5px); } }
+  @keyframes unfold { from { clip-path: inset(0 0 100% 0); opacity: .4; } }
+  @keyframes brackets { from { --l: 0px; opacity: 0; } }
+  @keyframes scan { from { top: 0; opacity: 1; } 85% { opacity: 1; } to { top: 100%; opacity: 0; } }
+  @keyframes slide-in { from { opacity: 0; transform: translateX(-10px); } }
+
+  /* Dials */
+  .gauge { overflow: visible; }
+  .gauge .needle { transition: transform 1s cubic-bezier(.3, 1.4, .45, 1); }
+  .gauge .sweep { transition: stroke-dasharray 1s cubic-bezier(.3, 1, .35, 1); }
+  #timer-gauge .needle, #timer-gauge .sweep { transition-duration: .3s; transition-timing-function: linear; }
+  .gauge .spin { transform-box: fill-box; transform-origin: center; animation: spin 48s linear infinite; }
+  .gauge .spin.rev { animation-duration: 30s; animation-direction: reverse; }
+  .gauge.live .spin { animation-duration: 9s; }
+  .gauge.live .spin.rev { animation-duration: 6s; }
+  .dark .gauge .needle, .dark .gauge .digits, .dark .gauge .sweep { filter: drop-shadow(0 0 6px currentColor); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Flight path: drawn left to right on arrival; a ring pings around "now"; a radar sweep passes over. */
+  #flight { position: relative; overflow: hidden; }
+  #flight::after {
+    content: ""; position: absolute; inset: 0 0 34px; pointer-events: none;
+    background: linear-gradient(90deg, transparent 80%, var(--radar) 99%, var(--hud) 99.6%, transparent);
+    opacity: .5; animation: radar 8s linear infinite;
+  }
+  .draw { animation: wipe 1.5s cubic-bezier(.3, .7, .25, 1) backwards; }
+  .draw .pt { animation: pop .45s cubic-bezier(.3, 1.6, .5, 1) backwards; animation-delay: calc(var(--d) * 1.3s + .2s); }
+  .pt { transform-box: fill-box; transform-origin: center; }
+  .ping { transform-box: fill-box; transform-origin: center; animation: ping 2.6s ease-out infinite; }
+  @keyframes wipe { from { clip-path: inset(0 100% 0 0); } }
+  @keyframes pop { from { transform: scale(0); opacity: 0; } }
+  @keyframes ping { from { transform: scale(.6); opacity: .9; } to { transform: scale(3.2); opacity: 0; } }
+  @keyframes radar { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+  .dark .glow { text-shadow: 0 0 22px color-mix(in srgb, currentColor 50%, transparent); }
+  .today { animation: beacon 2.8s ease-out infinite; }
+  @keyframes beacon { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 70%, transparent); } 70%, to { box-shadow: 0 0 0 9px transparent; } }
+  .key .lamp { transition: background .3s, box-shadow .3s; }
+  .dark .key[aria-current="page"] .lamp { box-shadow: 0 0 10px 1px var(--lamp); }
+  .dark #bill-bar { box-shadow: 0 0 12px var(--c); }
+
+  .burst { position: fixed; z-index: 70; width: 12px; height: 12px; margin: -6px; border-radius: 50%; pointer-events: none; border: 2px solid var(--k); animation: burst .8s cubic-bezier(.1, .7, .3, 1) forwards; }
+  .burst::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 1px solid var(--k); animation: burst .8s .12s cubic-bezier(.1, .7, .3, 1) both; }
+  .burst.big { width: 60px; height: 60px; margin: -30px; border-width: 3px; animation-duration: 1.3s; }
+  .burst.big::after { animation-duration: 1.3s; }
+  @keyframes burst { from { transform: scale(.4); opacity: 1; } to { transform: scale(5); opacity: 0; } }
+  .burst.big { animation-name: burst-big; }
+  @keyframes burst-big { from { transform: scale(.4); opacity: .9; } to { transform: scale(22); opacity: 0; } }
+
+  #dlg[open] { animation: open-dlg .32s cubic-bezier(.2, .8, .2, 1); }
+  #dlg[open]::backdrop { animation: fade .3s; }
+  #toast:not([hidden]) { animation: open-toast .35s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes open-dlg { from { opacity: 0; transform: scale(.96); clip-path: inset(46% 0 46% 0); } }
+  @keyframes open-toast { from { opacity: .3; clip-path: inset(0 48% 0 48%); } }
+  @keyframes fade { from { opacity: 0; } }
+
+  /* Start-up */
+  #boot { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; cursor: pointer;
+    background: var(--panel); background-image: radial-gradient(circle at 50% 42%, var(--haze), transparent 60%), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 100% 100%, 32px 32px, 32px 32px; color: var(--panel-ink); }
+  #boot svg { width: min(58vw, 260px); overflow: visible; animation: rings-in .9s cubic-bezier(.2, .8, .2, 1) both; }
+  #boot circle, #boot path { fill: none; stroke: var(--hud); transform-box: fill-box; transform-origin: center; }
+  #boot .a { stroke-width: 1.5; stroke-dasharray: 2 6; animation: spin 14s linear infinite; }
+  #boot .b { stroke-width: 6; stroke-dasharray: 60 22 8 22; opacity: .75; animation: spin 5s linear infinite reverse; }
+  #boot .c { stroke-width: 1; stroke-dasharray: 140 40; animation: spin 3s linear infinite; }
+  #boot .d { stroke-width: 2; animation: draw 1.1s .2s cubic-bezier(.4, 0, .2, 1) both; stroke-dasharray: 100; }
+  #boot .core { fill: var(--hud); stroke: none; opacity: .9; animation: core 1.6s ease-in-out infinite; filter: drop-shadow(0 0 10px var(--hud)); }
+  #boot .name { font-family: "Oxanium Variable", sans-serif; font-size: 1.75rem; font-weight: 700; letter-spacing: .04em; animation: decode .9s .25s cubic-bezier(.2, .8, .2, 1) backwards; }
+  #boot ol { min-height: 9rem; text-align: center; color: var(--panel-muted); font-size: .95rem; line-height: 1.8; }
+  #boot li { width: fit-content; margin-inline: auto; white-space: nowrap; animation: type .45s steps(24, end) backwards; animation-delay: calc(var(--i) * .22s + .55s); }
+  #boot li:last-child { color: var(--hud); font-weight: 700; }
+  #boot.out { animation: fade .6s reverse forwards; pointer-events: none; }
+  #boot.out svg { animation: rings-out .6s cubic-bezier(.5, 0, .8, .4) forwards; }
+  @keyframes rings-in { from { transform: scale(.5) rotate(-60deg); opacity: 0; } }
+  @keyframes rings-out { to { transform: scale(3.5); opacity: 0; } }
+  @keyframes draw { from { stroke-dashoffset: 100; } }
+  @keyframes core { 50% { opacity: .45; transform: scale(.86); } }
+  @keyframes type { from { clip-path: inset(0 100% 0 0); } }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } #boot { display: none !important; } }
 </style>
 </head>
 
 <body data-view="home">
+
+<div id="boot" hidden aria-hidden="true">
+  <svg viewBox="-110 -110 220 220">
+    <circle class="a" r="104"/><circle class="b" r="88"/><circle class="d" r="72" pathLength="100"/><circle class="c" r="58"/>
+    <path class="a" d="M0 -40V-30M0 30V40M-40 0H-30M30 0H40"/><circle class="core" r="18"/>
+  </svg>
+  <p class="name">Flight deck</p>
+  <ol id="boot-lines"></ol>
+</div>
 
 <svg width="0" height="0" class="absolute" aria-hidden="true">
   <defs>
@@ -152,7 +275,7 @@
 <div class="mx-auto max-w-7xl px-2.5 lg:flex lg:gap-6 lg:px-6 lg:py-7">
 
   <header class="flex items-center justify-between px-1.5 pt-[max(.5rem,env(safe-area-inset-top))] text-panel-ink lg:hidden">
-    <span class="text-lg font-bold">Flight deck</span>
+    <span class="display text-lg font-bold">Flight deck</span>
     <span class="flex">
       <button class="inline-grid size-11 place-items-center" data-act="backup" aria-label="Export or import backup"><svg class="ico size-5"><use href="#i-save"/></svg></button>
       <button class="inline-grid size-11 place-items-center" data-act="theme" data-theme-btn><svg class="ico size-5"><use href="#i-moon"/></svg></button>
@@ -160,7 +283,7 @@
   </header>
 
   <div class="contents lg:flex lg:w-44 lg:shrink-0 lg:flex-col">
-    <p class="hidden text-xl font-bold text-panel-ink lg:mb-6 lg:mt-1.5 lg:block">Flight deck</p>
+    <p class="display hidden text-xl font-bold text-panel-ink lg:mb-6 lg:mt-1.5 lg:block">Flight deck</p>
     <nav aria-label="Sections" id="tabs" class="fixed inset-x-0 bottom-0 z-20 flex gap-1.5 bg-panel px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex-col lg:p-0">
       <button class="key" style="--lamp:var(--home)" data-go="home"><span class="lamp"></span>Overview</button>
       <button class="key" style="--lamp:var(--school)" data-go="school"><span class="lamp"></span>School</button>
@@ -322,9 +445,9 @@
       <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-4">
         <div class="du">
           <p id="bill-total-label" class="text-muted"></p>
-          <output id="bill-total" class="mt-1 block nums text-4xl font-bold leading-tight text-c [overflow-wrap:anywhere]" aria-live="polite"></output>
+          <output id="bill-total" class="display glow mt-1 block nums text-5xl font-bold leading-tight text-c [overflow-wrap:anywhere]"></output>
           <div class="mt-4 h-3 overflow-hidden rounded-sm bg-well" aria-hidden="true"><div id="bill-bar" class="h-full bg-c transition-[width]"></div></div>
-          <p id="bill-note" class="nums mt-3 text-sm text-muted"></p>
+          <p id="bill-note" aria-live="polite" class="nums mt-3 text-sm text-muted"></p>
           <div id="bill-earlier"></div>
         </div>
         <div class="du">
@@ -343,7 +466,7 @@
   </main>
 </div>
 
-<dialog id="dlg" class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-xl border-[5px] border-bezel bg-sheet p-5 text-ink" aria-labelledby="dlg-title"></dialog>
+<dialog id="dlg" class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-md border border-[var(--frame)] bg-sheet p-5 text-ink" aria-labelledby="dlg-title"></dialog>
 <div id="toast" role="status" class="fixed inset-x-4 bottom-28 z-30 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-4 rounded-xl bg-ink px-5 py-2 text-sheet lg:bottom-8" hidden></div>
 <input type="file" id="import-file" accept=".json,application/json" hidden>
 <input type="file" id="canvas-file" accept=".ics,text/calendar" hidden>
@@ -735,7 +858,7 @@ function blockForm(kind, b, day, forId) {
 /* ============================================================
    Instruments: round gauge, countdown, flight path
    ============================================================ */
-function gauge({ value, max, step, text, label, color = 'var(--c)' }) {
+function gauge({ value, max, step, text, label, color = 'var(--c)' }) { /* drawn at zero; drawGauge moves it */
   const cx = 130, cy = 112, r = 96, A0 = 150, SW = 240;
   const p = (deg, rad) => { const a = (deg * Math.PI) / 180; return [(cx + rad * Math.cos(a)).toFixed(2), (cy + rad * Math.sin(a)).toFixed(2)]; };
   const deg = (v) => A0 + (SW * Math.min(max, Math.max(0, v))) / max;
@@ -746,13 +869,15 @@ function gauge({ value, max, step, text, label, color = 'var(--c)' }) {
     ticks += `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="var(--${big ? 'ink' : 'muted'})" stroke-width="${big ? 2.5 : 1.2}"/>`;
     if (big) { const [x, y] = p(d, r - 29); ticks += `<text x="${x}" y="${+y + 5}" text-anchor="middle" font-size="14" fill="var(--ink)">${Math.round(v)}</text>`; }
   }
-  const on = value !== null, d = deg(value || 0), [nx, ny] = p(d, r - 42), [bx, by] = p(d + 180, 14);
-  return `<svg viewBox="0 0 260 206" class="mx-auto block w-full max-w-sm" role="img" aria-label="${esc(label)}">
+  const on = value !== null, [nx, ny] = p(A0, r - 42), [bx, by] = p(A0 + 180, 14);
+  return `<svg viewBox="0 0 260 206" class="gauge mx-auto block w-full max-w-sm" role="img" aria-label="${esc(label)}" style="color:${color}">
+    <circle class="spin" cx="${cx}" cy="${cy}" r="${r + 14}" fill="none" stroke="var(--hud)" stroke-width="1.5" stroke-dasharray="1 7" opacity=".6"/>
+    <circle class="spin rev" cx="${cx}" cy="${cy}" r="${r - 50}" fill="none" stroke="var(--hud)" stroke-width="1" stroke-dasharray="14 6 2 6" opacity=".45"/>
     <path d="${arc(A0, A0 + SW, r)}" fill="none" stroke="var(--line)" stroke-width="2"/>
-    ${on && d > A0 + 0.5 ? `<path d="${arc(A0, d, r + 7)}" fill="none" stroke="${color}" stroke-width="7"/>` : ''}
+    ${on ? `<path class="sweep" d="${arc(A0, A0 + SW - 0.01, r + 7)}" pathLength="100" fill="none" stroke="${color}" stroke-width="7" stroke-dasharray="0 100"/>` : ''}
     ${ticks}
-    ${on ? `<path d="M${bx} ${by}L${nx} ${ny}" stroke="${color}" stroke-width="4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="${color}"/>` : ''}
-    <text class="digits" x="${cx}" y="196" text-anchor="middle" font-size="46" fill="${on ? color : 'var(--muted)'}">${text}</text></svg>`;
+    ${on ? `<g class="needle" style="transform-origin:${cx}px ${cy}px"><path d="M${bx} ${by}L${nx} ${ny}" stroke="${color}" stroke-width="4" stroke-linecap="round"/></g><circle cx="${cx}" cy="${cy}" r="6" fill="${color}"/>` : ''}
+    <text class="digits nums" x="${cx}" y="196" text-anchor="middle" font-size="48" font-weight="700" fill="${on ? color : 'var(--muted)'}" style="font-family:'Oxanium Variable',sans-serif">${text}</text></svg>`;
 }
 
 /* Counts down to the next assignment, or the next shift or study time if nothing is due. */
@@ -768,7 +893,7 @@ let target = null;
 function renderCountdown() {
   target = nextUp();
   $('#countdown').innerHTML = target
-    ? `<p class="font-bold">T-minus</p><p id="tminus" role="timer" class="nums text-[2.6rem] font-bold leading-tight sm:text-6xl" style="color:var(--${target.kind})"></p>
+    ? `<p class="font-bold">T-minus</p><p id="tminus" role="timer" class="display glow nums text-[2.6rem] font-bold leading-tight sm:text-6xl" style="color:var(--${target.kind})"></p>
        <p class="mt-1 text-lg font-bold [overflow-wrap:anywhere]">${esc(target.title)}</p><p class="nums text-sm text-muted">${esc(target.sub)}</p>`
     : '<p class="text-lg font-bold">Nothing on the clock</p><p class="mt-1 text-muted">Add an assignment and the countdown to its deadline starts here.</p>';
   tickCountdown();
@@ -783,7 +908,7 @@ function tickCountdown() {
 }
 
 /* The next 8 days drawn as a climb. Everything sits at its real time along the path. */
-function renderFlight() {
+function renderFlight(anim) {
   const box = $('#flight'), W = box.clientWidth;
   if (!W) return;
   const small = W < 600, H = small ? 190 : 270, L = 10, R = 14, base = H - 30, t = today();
@@ -811,12 +936,13 @@ function renderFlight() {
     const x = Math.min(X(u(p.ms)), X((Math.floor(u(p.ms) * 8 + 1e-6) + 1) / 8) - 10), k = (x - L) / (W - L - R);
     stack = x - lastX < 12 ? stack + 1 : 0; if (!stack) lastX = x;
     const cx = stack ? lastX : x, y = Y(k) - stack * 17, paint = p.done ? `fill="var(--screen)" stroke="var(--${p.kind})" stroke-width="2"` : `fill="var(--${p.kind})" stroke="var(--screen)" stroke-width="2"`;
-    svg += `<g><title>${esc(p.name)}</title>${p.kind === 'school' ? `<circle cx="${cx}" cy="${y}" r="7" ${paint}/>` : `<path d="M${cx} ${y - 8}l8 8-8 8-8-8z" ${paint}/>`}</g>`;
+    svg += `<g class="pt" style="--d:${k.toFixed(3)}"><title>${esc(p.name)}</title>${p.kind === 'school' ? `<circle cx="${cx}" cy="${y}" r="7" ${paint}/>` : `<path d="M${cx} ${y - 8}l8 8-8 8-8-8z" ${paint}/>`}</g>`;
   }
   const a = (Math.atan2(Y(now + 0.004) - Y(now), X(now + 0.004) - X(now)) * 180) / Math.PI;
+  svg += `<circle class="ping" cx="${X(now).toFixed(1)}" cy="${Y(now).toFixed(1)}" r="9" fill="none" stroke="var(--hud)" stroke-width="1.5"/>`;
   svg += `<path transform="translate(${X(now).toFixed(1)} ${Y(now).toFixed(1)}) rotate(${a.toFixed(1)})" d="M15 0L-9 -9L-4 0L-9 9Z" fill="var(--ink)" stroke="var(--screen)" stroke-width="2" stroke-linejoin="round"><title>Now</title></path>`;
   const n = (kind) => pts.filter((p) => p.kind === kind && !p.done).length;
-  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block" role="img" aria-label="The next 8 days: ${plural(n('school'), 'assignment')} and ${plural(n('bills'), 'bill')} due.">${svg}</svg>`;
+  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block${anim ? ' draw' : ''}" role="img" aria-label="The next 8 days: ${plural(n('school'), 'assignment')} and ${plural(n('bills'), 'bill')} due.">${svg}</svg>`;
 }
 
 /* ============================================================
@@ -1023,16 +1149,19 @@ const render = () => keepFocus(drawAll);
 function drawAll() {
   document.body.dataset.view = state.view;
   for (const v of VIEWS) $('#v-' + v).hidden = v !== state.view;
+  const entering = shownView !== null && shownView !== state.view && !booting;
+  if (shownView !== null && !booting) shownView = state.view;
   document.querySelectorAll('#tabs [data-go]').forEach((b) =>
     b.dataset.go === state.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 
   renderTheme(); renderHome(); renderSchool(); renderSchedule(); renderWork(); renderBills(); renderTimer();
+  if (entering) enterSection();
 }
 
 function renderTheme() {
   const dark = state.theme !== 'light';
   document.documentElement.classList.toggle('dark', dark);
-  $('meta[name="theme-color"]').content = dark ? '#3B4E5C' : '#BCC9D2';
+  $('meta[name="theme-color"]').content = dark ? '#050D14' : '#BCC9D2';
   const label = dark ? 'Light mode' : 'Dark mode';
   document.querySelectorAll('[data-theme-btn]').forEach((b) => {
     b.setAttribute('aria-label', label);
@@ -1114,7 +1243,7 @@ function renderCalendar() {
     const dots = items.slice(0, 4).map((i) => `<i class="mk ${i.kind}${i.done ? ' done' : ''}" style="--k:var(--${i.kind})"></i>`).join('');
     html += `<button id="day-${day}" data-act="pick-day" data-day="${day}" tabindex="${day === tabStop ? 0 : -1}" aria-label="${label}" aria-pressed="${day === pickedDay}" ${day === t ? 'aria-current="date"' : ''}
       class="flex h-14 flex-col items-center justify-start gap-1 rounded-lg pt-1.5 lg:h-16 ${day === pickedDay ? 'bg-c-soft ring-2 ring-c' : 'hover:bg-well'}">
-      <span class="nums grid size-7 place-items-center rounded-full ${day === t ? 'bg-c font-bold text-on' : ''}">${d}</span>
+      <span class="nums grid size-7 place-items-center rounded-full ${day === t ? 'today bg-c font-bold text-on' : ''}">${d}</span>
       <span class="flex max-w-9 flex-wrap items-center justify-center gap-0.5">${dots}</span></button>`;
   }
   $('#cal-grid').innerHTML = html;
@@ -1149,7 +1278,7 @@ function renderSchool() {
 function renderGpa() {
   const g = gpa();
   const shown = g.value === null ? '–' : g.value.toFixed(2);
-  $('#gpa-gauge').innerHTML = gauge({ value: g.value, max: 4, step: 1, text: shown, label: `Semester GPA: ${g.value === null ? 'none yet' : shown}` });
+  drawGauge($('#gpa-gauge'), { value: g.value, count: g.value, max: 4, step: 1, text: shown, label: `Semester GPA: ${g.value === null ? 'none yet' : shown}` });
   $('#gpa-note').textContent = g.value === null
     ? (state.courses.length ? 'Fill in credit hours and a grade to see your GPA.' : 'Add a class with its credit hours and grade to see your GPA.')
     : `Based on ${+g.credits.toFixed(2)} graded ${g.credits === 1 ? 'credit' : 'credits'}.${g.waiting ? ` ${plural(g.waiting, 'class', 'classes')} still missing a grade or credits.` : ''}`;
@@ -1167,7 +1296,7 @@ function renderBills() {
   const total = sum(items), owed = sum(unpaid);
   $('#bill-month').textContent = month;
   $('#bill-total-label').textContent = `Left to pay in ${month}`;
-  $('#bill-total').textContent = money(owed);
+  countUp($('#bill-total'), owed, money);
   $('#bill-bar').style.width = total ? ((total - owed) / total) * 100 + '%' : '0%';
   $('#bill-note').textContent = !items.length ? 'No bills this month.'
     : unpaid.length ? `${money(total - owed)} of ${money(total)} paid, ${plural(unpaid.length, 'bill')} to go.` : `All ${money(total)} paid.`;
@@ -1189,7 +1318,7 @@ let ticker = null;
 
 function renderTimer() {
   const t = state.timer, left = secondsLeft(), full = LENGTH[t.mode], running = !!t.endsAt;
-  $('#timer-gauge').innerHTML = gauge({ value: left / 60, max: full / 60, step: t.mode === 'focus' ? 5 : 1, text: clock(left), label: `${clock(left)} left`, color: t.mode === 'focus' ? 'var(--study)' : 'var(--school)' });
+  drawGauge($('#timer-gauge'), { live: running, value: left / 60, max: full / 60, step: t.mode === 'focus' ? 5 : 1, text: clock(left), label: `${clock(left)} left`, color: t.mode === 'focus' ? 'var(--study)' : 'var(--school)' });
   $('#timer-toggle').textContent = running ? 'Pause' : left < full ? 'Resume' : 'Start';
   document.querySelectorAll('.t-mode').forEach((b) => {
     const on = b.dataset.mode === t.mode;
@@ -1234,6 +1363,7 @@ function finishTimer(live) {
   Object.assign(t, { mode: next, endsAt: null, left: LENGTH[next] });
   if (live) {
     if (!chimeAlreadyPlayed()) { cancelChime(); playChime(0); }
+    burst(state.view === 'focus' ? $('#timer-gauge') : document.body, was === 'focus' ? 'var(--study)' : 'var(--school)', true);
     queued = null;
   }
   save(); renderTimer();
@@ -1501,7 +1631,10 @@ document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
   if (go) { state.view = go.dataset.go; if (state.view === 'bills') billMonth = today().slice(0, 7); if (state.view === 'schedule') week = weekStart(today()); commit(); scrollTo(0, 0); return; }
   const el = e.target.closest('[data-act]');
-  if (el) ACT[el.dataset.act](el);
+  if (!el) return;
+  const hue = { 'toggle-task': 'var(--study)', 'toggle-assignment': 'var(--school)', 'toggle-bill': 'var(--bills)' }[el.dataset.act];
+  if (hue && (el.type === 'checkbox' ? el.checked : el.getAttribute('aria-checked') !== 'true')) burst(el, hue);
+  ACT[el.dataset.act](el);
 });
 
 dlg.addEventListener('submit', (e) => {
@@ -1577,9 +1710,105 @@ setInterval(() => { if (state.view === 'home' && !document.hidden) tickCountdown
 addEventListener('resize', () => { if (state.view === 'home') renderFlight(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { newDay(); tick(); checkReminders(); tickCountdown(); } });
 
+/* ============================================================
+   Motion: start-up sequence, panels assembling, bursts.
+   Everything here is skipped for people who turn off animation
+   in their device settings.
+   ============================================================ */
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let booting = false, shownView = null;
+
+/* Draws a dial once, then moves its needle, arc and number in place. */
+function drawGauge(box, o) {
+  const SW = 240, on = o.value !== null, to = on ? (SW * Math.min(o.max, Math.max(0, o.value))) / o.max : 0;
+  const sig = [o.max, o.step, o.color, on].join();
+  if (box.dataset.sig !== sig) { box.innerHTML = gauge(o); box.dataset.sig = sig; box.getBoundingClientRect(); }
+  const svg = box.firstElementChild, needle = svg.querySelector('.needle'), sweep = svg.querySelector('.sweep'), digits = svg.querySelector('.digits');
+  svg.classList.toggle('live', !!o.live);
+  svg.setAttribute('aria-label', o.label);
+  if (needle) needle.style.transform = `rotate(${to}deg)`;
+  if (sweep) sweep.style.strokeDasharray = `${(to / SW) * 100} 100`;
+  if (o.count !== undefined && on) countUp(digits, o.count, (v) => v.toFixed(2), 900);
+  else { cancelAnimationFrame(digits._raf); digits._v = undefined; digits.textContent = o.text; }
+}
+
+function countUp(el, to, show, ms = 700) {
+  if (!el) return;
+  const from = el._v ?? 0;
+  el._v = to;
+  cancelAnimationFrame(el._raf);
+  if (calm || from === to) { el.textContent = show(to); return; }
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / ms), e = 1 - (1 - k) ** 3;
+    el.textContent = show(from + (to - from) * e);
+    if (k < 1) el._raf = requestAnimationFrame(step);
+  };
+  el._raf = requestAnimationFrame(step);
+}
+
+/* The open section's panels assemble one after another. */
+function enterSection() {
+  const sec = $('#v-' + state.view);
+  if (calm || !sec) return;
+  sec.classList.remove('enter');
+  void sec.offsetWidth;
+  sec.querySelectorAll('.du').forEach((d, i) => d.style.setProperty('--i', i));
+  sec.classList.add('enter');
+  clearTimeout(sec._t);
+  sec._t = setTimeout(() => sec.classList.remove('enter'), 1600);
+  if (state.view === 'home') renderFlight(true);
+}
+
+/* A ring that spreads out from a control when you check something off. */
+function burst(el, color, big) {
+  if (calm || !el) return;
+  const r = el.getBoundingClientRect(), b = document.createElement('i');
+  b.className = 'burst' + (big ? ' big' : '');
+  b.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;--k:${color}`;
+  b.setAttribute('aria-hidden', 'true');
+  document.body.append(b);
+  setTimeout(() => b.remove(), big ? 1400 : 900);
+}
+
+/* Start-up: rings spin up and a short status readout types in. Once per browser session. */
+function boot() {
+  let seen = false;
+  try { seen = !!sessionStorage.getItem(KEY + '-booted'); sessionStorage.setItem(KEY + '-booted', '1'); } catch (e) {}
+  if (calm || seen) { shownView = state.view; return; }
+  booting = true;
+  const t = today(), h = new Date().getHours(), month = t.slice(0, 7);
+  const due = state.assignments.filter((a) => !a.done && dueAt(a) >= Date.now() && a.due < addDays(t, 7)).length;
+  const shift = blocksFrom(t, 8).find((o) => o.b.kind === 'shift' && o.to > Date.now());
+  const owed = sum(billsFor(month).filter((o) => !o.paid));
+  const lines = [
+    h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening',
+    `${due ? plural(due, 'assignment') : 'No assignments'} due this week`,
+    shift && `Next shift ${whenLow(shift.day)} at ${clockTime(shift.b.start)}`,
+    owed && `${money(owed)} left to pay in ${monthName(month)}`,
+    'Ready'
+  ].filter(Boolean);
+  const el = $('#boot');
+  $('#boot-lines').innerHTML = lines.map((l, i) => `<li style="--i:${i}">${esc(l)}</li>`).join('');
+  el.hidden = false;
+  const done = () => {
+    if (!booting) return;
+    booting = false;
+    el.classList.add('out');
+    shownView = state.view;
+    enterSection();
+    setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, 650);
+  };
+  const timer = setTimeout(done, 1300 + lines.length * 220);
+  const skip = () => { clearTimeout(timer); done(); };
+  el.addEventListener('click', skip, { once: true });
+  addEventListener('keydown', skip, { once: true });
+}
+
 /* Start */
 store_local();
 render();
+boot();
 checkReminders();
 startSync();
 
