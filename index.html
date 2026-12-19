@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3B4E5C">
+<title>Flight deck</title>
+<meta name="claude:search" content="A personal student dashboard styled like an aircraft cockpit, with black instrument screens set in a blue-gray panel. Track assignments, a semester GPA, work shifts, study time, daily tasks and monthly bills, with a countdown to the next deadline, a calendar and a Pomodoro focus timer. Also called a school planner, study planner or homework tracker.">
+
+<script>
+  /* Set the theme before anything paints. Night is the default. */
+  (function () {
+    var theme = null;
+    try { theme = (JSON.parse(localStorage.getItem('my-planner-v1')) || {}).theme; } catch (e) {}
+    document.documentElement.classList.toggle('dark', theme !== 'light');
+  })();
+</script>
+
+<!-- B612 is the typeface Airbus commissioned for cockpit screens. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/b612@5.3.1/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/b612@5.3.1/700.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+
+<style>
+  /* ---------- Colors. Change these to restyle the whole page. ----------
+     panel = the instrument panel, screen = the displays set into it.
+     Colors follow cockpit rules: amber is caution, red is warning. */
+  :root {
+    color-scheme: light;
+    --panel: #BCC9D2;  --panel-ink: #14202A; --panel-muted: #364651; --bezel: #8496A3;
+    --screen: #FAFCFC; --well: #E8EEF2;      --line: #CFD9DF;
+    --ink: #14202A;    --muted: #4C5D69;     --cap: #E6ECF0;
+    --danger: #BC2418;
+    --home: #14202A; --school: #00667E; --shift: #9A2393; --study: #1A7338; --bills: #8A5200;
+    --on: #FFFFFF;
+  }
+  .dark {
+    color-scheme: dark;
+    --panel: #3B4E5C;  --panel-ink: #F2F6F8; --panel-muted: #CDD9E0; --bezel: #1B252D;
+    --screen: #0A0F13; --well: #18222A;      --line: #28353F;
+    --ink: #E9EFF2;    --muted: #A0B1BD;     --cap: #1B252D;
+    --danger: #FF7B6E;
+    --home: #E9EFF2; --school: #4FD8EB; --shift: #F08BE8; --study: #5CE08F; --bills: #FFB52E;
+    --on: #0A0F13;
+  }
+  [data-view="home"]     { --c: var(--home); }
+  [data-view="school"]   { --c: var(--school); }
+  [data-view="schedule"] { --c: var(--shift); }
+  [data-view="focus"]    { --c: var(--study); }
+  [data-view="bills"]    { --c: var(--bills); }
+  body { --c-soft: color-mix(in srgb, var(--c) 16%, var(--screen)); --danger-soft: color-mix(in srgb, var(--danger) 18%, var(--screen)); --bills-soft: color-mix(in srgb, var(--bills) 18%, var(--screen)); }
+</style>
+
+<style type="text/tailwindcss">
+  @custom-variant dark (&:where(.dark, .dark *));
+
+  @theme inline {
+    --font-sans: "B612", ui-sans-serif, system-ui, sans-serif;
+    --color-panel: var(--panel);
+    --color-panel-ink: var(--panel-ink);
+    --color-panel-muted: var(--panel-muted);
+    --color-bezel: var(--bezel);
+    --color-sheet: var(--screen);
+    --color-well: var(--well);
+    --color-ink: var(--ink);
+    --color-muted: var(--muted);
+    --color-line: var(--line);
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-soft);
+    --color-bills: var(--bills);
+    --color-bills-soft: var(--bills-soft);
+    --color-study: var(--study);
+    --color-c: var(--c);
+    --color-c-soft: var(--c-soft);
+    --color-on: var(--on);
+  }
+
+  @layer base {
+    body { @apply bg-panel text-ink font-sans antialiased text-[15px] leading-normal; }
+    button, label, summary, select, input[type="checkbox"] { @apply cursor-pointer; }
+    :focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
+    input[type="checkbox"] { accent-color: var(--c); }
+  }
+
+  @layer components {
+    /* A display unit: a screen set into the panel. */
+    .du { @apply min-w-0 rounded-xl border-[5px] border-bezel bg-sheet p-4 sm:p-6; }
+    /* Panel pushbuttons with a light bar that comes on for the open section. */
+    .key { @apply flex min-h-14 flex-1 flex-col items-center justify-center gap-1.5 rounded-lg text-xs font-bold lg:min-h-12 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:px-3.5 lg:text-[15px]; background: var(--cap); color: var(--muted); }
+    .key .lamp { @apply h-1 w-7 rounded-full lg:h-5 lg:w-1; background: var(--line); }
+    .key[aria-current="page"] { color: var(--ink); }
+    .key[aria-current="page"] .lamp { background: var(--lamp); }
+    :root:not(.dark) .key .lamp { background: var(--bezel); }
+    :root:not(.dark) .key[aria-current="page"] .lamp { background: var(--lamp); }
+
+    .btn, .btn-solid, .btn-line { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 min-h-11 font-bold whitespace-nowrap; }
+    .btn-solid { @apply bg-c text-on hover:opacity-90; }
+    .btn-line { @apply border border-muted hover:bg-well; }
+    .icon-btn { @apply inline-grid place-items-center size-11 shrink-0 rounded-lg text-muted hover:bg-well hover:text-ink; }
+    .field { @apply w-full min-w-0 min-h-11 rounded-lg border border-muted bg-sheet px-3 text-base text-ink placeholder:text-muted; }
+    .text-link { @apply font-bold underline decoration-2 underline-offset-4 hover:no-underline; }
+    .quiet { @apply min-h-11 text-sm font-bold text-muted underline underline-offset-4 hover:text-ink; }
+    .row { @apply flex items-center gap-3 border-b border-line py-2 min-h-14; }
+    .check { @apply size-5 shrink-0; }
+    .title { @apply flex min-h-11 items-center text-lg font-bold; }
+  }
+
+  @layer utilities { .nums { font-variant-numeric: tabular-nums; } }
+</style>
+
+<style>
+  [hidden] { display: none !important; }
+  .ico { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  dialog::backdrop { background: rgb(5 9 12 / .65); }
+  .switch { position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--muted); flex: none; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--screen); transition: transform .15s; }
+  [aria-checked="true"] > .switch { background: var(--bills); }
+  [aria-checked="true"] > .switch::after { transform: translateX(18px); }
+  input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; }
+  input::-webkit-date-and-time-value { text-align: left; }
+  /* Calendar and route marks: round = assignment, diamond = bill, bar = shift or study. */
+  .mk { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--k); }
+  .mk.bills { border-radius: 1px; transform: rotate(45deg) scale(.88); }
+  .mk.shift, .mk.study { width: 12px; height: 4px; border-radius: 2px; }
+  .mk.done { background: none; box-shadow: inset 0 0 0 1.5px var(--k); }
+  .track { position: relative; height: 22px; border-radius: 4px; background: var(--well); }
+  .track i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .track b { position: absolute; top: 4px; bottom: 4px; border-radius: 3px; min-width: 4px; }
+  .track .now { width: 2px; background: var(--ink); top: -3px; bottom: -3px; }
+  svg text { font-family: "B612", sans-serif; }
+  svg .digits { font-weight: 700; font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+
+<body data-view="home">
+
+<svg width="0" height="0" class="absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4 20 7.500 8.500 19 4 20z M14 6.500 17.500 10"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11l4.500 4.500L16.500 11M4 19.500h16"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-9 9M17 14v5H5V7h5"/></symbol>
+  </defs>
+</svg>
+
+<div class="mx-auto max-w-7xl px-2.5 lg:flex lg:gap-6 lg:px-6 lg:py-7">
+
+  <header class="flex items-center justify-between px-1.5 pt-[max(.5rem,env(safe-area-inset-top))] text-panel-ink lg:hidden">
+    <span class="text-lg font-bold">Flight deck</span>
+    <span class="flex">
+      <button class="inline-grid size-11 place-items-center" data-act="backup" aria-label="Export or import backup"><svg class="ico size-5"><use href="#i-save"/></svg></button>
+      <button class="inline-grid size-11 place-items-center" data-act="theme" data-theme-btn><svg class="ico size-5"><use href="#i-moon"/></svg></button>
+    </span>
+  </header>
+
+  <div class="contents lg:flex lg:w-44 lg:shrink-0 lg:flex-col">
+    <p class="hidden text-xl font-bold text-panel-ink lg:mb-6 lg:mt-1.5 lg:block">Flight deck</p>
+    <nav aria-label="Sections" id="tabs" class="fixed inset-x-0 bottom-0 z-20 flex gap-1.5 bg-panel px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex-col lg:p-0">
+      <button class="key" style="--lamp:var(--home)" data-go="home"><span class="lamp"></span>Overview</button>
+      <button class="key" style="--lamp:var(--school)" data-go="school"><span class="lamp"></span>School</button>
+      <button class="key" style="--lamp:var(--shift)" data-go="schedule"><span class="lamp"></span>Schedule</button>
+      <button class="key" style="--lamp:var(--study)" data-go="focus"><span class="lamp"></span><span id="focus-tab"></span></button>
+      <button class="key" style="--lamp:var(--bills)" data-go="bills"><span class="lamp"></span>Bills</button>
+    </nav>
+    <div class="hidden text-panel-ink lg:mt-8 lg:flex lg:flex-col lg:items-start">
+      <button class="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:underline" data-act="backup"><svg class="ico size-5 shrink-0"><use href="#i-save"/></svg>Export / import backup</button>
+      <button class="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:underline" data-act="theme" data-theme-btn><svg class="ico size-5 shrink-0"><use href="#i-moon"/></svg><span data-theme-label></span></button>
+    </div>
+  </div>
+
+  <main class="min-w-0 flex-1 pb-32 lg:pb-4">
+    <p id="storage-warning" hidden class="my-3 rounded-lg bg-danger-soft px-4 py-3 text-danger">This browser isn’t letting the page save. Anything you add will be gone when you close it, so export a backup first, or open the file in a normal (not private) window.</p>
+
+    <p id="sync-note" role="status" hidden class="my-3 rounded-lg bg-bills-soft px-4 py-3 text-bills lg:mt-0"></p>
+
+    <!-- OVERVIEW -->
+    <section id="v-home" aria-labelledby="h-home">
+      <div class="px-1.5 pb-4 pt-2 text-panel-ink lg:pt-0">
+        <h1 id="h-home" class="text-2xl font-bold lg:text-3xl"></h1>
+        <p id="home-summary" class="mt-1.5 max-w-3xl leading-relaxed text-panel-muted"></p>
+      </div>
+      <div class="grid gap-3 lg:grid-cols-2 lg:gap-4">
+        <div class="du relative lg:col-span-2">
+          <div id="countdown" class="lg:absolute lg:left-6 lg:top-6 lg:max-w-md"></div>
+          <div id="flight" class="mt-3 lg:mt-0"></div>
+          <p class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+            <span class="flex items-center gap-2"><i class="mk" style="--k:var(--school)"></i>Assignment</span>
+            <span class="flex items-center gap-2"><i class="mk bills" style="--k:var(--bills)"></i>Bill</span>
+            <span class="flex items-center gap-2"><i class="mk shift" style="--k:var(--shift)"></i>Work shift</span>
+            <span class="flex items-center gap-2"><i class="mk study" style="--k:var(--study)"></i>Study time</span>
+            <span class="flex items-center gap-2"><i class="mk done" style="--k:var(--muted)"></i>Done or paid</span>
+          </p>
+        </div>
+        <div class="contents lg:flex lg:flex-col lg:gap-4">
+        <div class="du">
+          <div class="flex items-center justify-between">
+            <h2 id="cal-title" class="title" aria-live="polite"></h2>
+            <div class="-mr-2 flex items-center">
+              <button id="cal-today" class="quiet px-3" data-act="cal-today">Today</button>
+              <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg class="ico size-5"><use href="#i-left"/></svg></button>
+              <button class="icon-btn" data-act="cal-next" aria-label="Next month"><svg class="ico size-5"><use href="#i-right"/></svg></button>
+            </div>
+          </div>
+          <div class="mt-1 grid grid-cols-7 text-center text-xs text-muted" aria-hidden="true">
+            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+          </div>
+          <div id="cal-grid" class="mt-1.5 grid grid-cols-7 gap-1"></div>
+        </div>
+        <div id="home-tasks" class="du order-2 lg:order-none"></div>
+        </div>
+        <div id="home-agenda" class="du order-1 lg:order-none lg:self-start"></div>
+      </div>
+    </section>
+
+    <!-- SCHOOL -->
+    <section id="v-school" aria-labelledby="h-school" hidden>
+      <h1 id="h-school" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink lg:pt-0 lg:text-3xl">School</h1>
+      <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-4">
+        <div class="du">
+          <h2 class="title">Assignments</h2>
+          <div class="mt-1 flex flex-wrap gap-2">
+            <button class="btn-solid" data-act="add-assignment"><svg class="ico size-5"><use href="#i-plus"/></svg>Add</button>
+            <button class="btn-line" data-act="canvas">Import from Canvas</button>
+          </div>
+          <div id="school-list" class="mt-3"></div>
+        </div>
+        <div class="du">
+          <h2 class="title">Semester GPA</h2>
+          <div id="gpa-gauge"></div>
+          <p id="gpa-note" class="text-center text-sm text-muted" aria-live="polite"></p>
+          <div id="gpa-rows" class="mt-4"></div>
+          <button class="btn-line mt-4" data-act="add-course"><svg class="ico size-5"><use href="#i-plus"/></svg>Add class</button>
+          <p class="mt-4 text-sm text-muted">Uses the standard 4.0 scale, where A+ and A both count as 4.0. Pass/fail and ungraded classes don’t affect the result.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCHEDULE -->
+    <section id="v-schedule" aria-labelledby="h-schedule" hidden>
+      <h1 id="h-schedule" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink lg:pt-0 lg:text-3xl">Schedule</h1>
+      <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] lg:gap-4">
+        <div class="du">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="-ml-3 flex items-center">
+              <button class="icon-btn" data-act="week-prev" aria-label="Previous week"><svg class="ico size-5"><use href="#i-left"/></svg></button>
+              <h2 id="week-title" class="min-w-36 text-center text-lg font-bold" aria-live="polite"></h2>
+              <button class="icon-btn" data-act="week-next" aria-label="Next week"><svg class="ico size-5"><use href="#i-right"/></svg></button>
+              <button id="week-now" class="quiet px-2" data-act="week-now">This week</button>
+            </div>
+            <div class="flex gap-2">
+              <button class="btn-solid" data-act="add-shift"><svg class="ico size-5"><use href="#i-plus"/></svg>Shift</button>
+              <button class="btn bg-study text-on hover:opacity-90" data-act="add-study"><svg class="ico size-5"><use href="#i-plus"/></svg>Study time</button>
+            </div>
+          </div>
+          <p id="week-total" class="mt-2 text-sm text-muted"></p>
+          <div id="week-rows" class="mt-3"></div>
+        </div>
+        <div class="du">
+          <h2 class="title">Reminders</h2>
+          <div class="mt-1 space-y-4">
+            <div class="flex flex-wrap gap-2">
+              <label class="min-w-44 flex-1"><span class="mb-1 block text-sm text-muted">Assignments and bills</span>
+                <select id="rem-days" class="field"><option value="">No reminder</option><option value="0">Same day</option><option value="1">1 day before</option><option value="2">2 days before</option><option value="3">3 days before</option><option value="7">1 week before</option></select></label>
+              <label class="min-w-32 flex-1"><span class="mb-1 block text-sm text-muted">At</span><input id="rem-time" type="time" class="field" required></label>
+            </div>
+            <p class="text-sm text-muted">Shifts and study time each have their own reminder, set when you add them.</p>
+            <div class="border-t border-line pt-4"><p class="font-bold">On your phone</p>
+              <p class="mt-1 text-sm text-muted">Send your schedule to your calendar app and it will remind you, even with this page closed.</p>
+              <button class="btn-solid mt-3 w-full" data-act="ics-form">Add to my calendar</button></div>
+            <div class="border-t border-line pt-4"><p class="font-bold">In this browser</p><div id="alert-box"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOCUS -->
+    <section id="v-focus" aria-labelledby="h-focus" hidden>
+      <h1 id="h-focus" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink lg:pt-0 lg:text-3xl">Focus</h1>
+      <div class="grid items-start gap-3 lg:grid-cols-2 lg:gap-4">
+        <div class="du lg:order-2">
+          <div class="flex gap-2" role="group" aria-label="Timer type">
+            <button class="t-mode btn flex-1" data-act="timer-mode" data-mode="focus">Focus, 25 min</button>
+            <button class="t-mode btn flex-1" data-act="timer-mode" data-mode="break">Break, 5 min</button>
+          </div>
+          <div id="timer-gauge" class="mt-4" role="timer"></div>
+          <div class="mt-4 flex gap-3">
+            <button id="timer-toggle" class="btn-solid flex-1" data-act="timer-toggle"></button>
+            <button class="btn-line flex-1" data-act="timer-reset">Reset</button>
+          </div>
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-x-4">
+            <p id="timer-count" class="text-sm text-muted"></p>
+            <button class="quiet" data-act="chime-test">Play the chime</button>
+          </div>
+        </div>
+        <div class="du">
+          <h2 class="title">Today’s tasks</h2>
+          <form id="task-form" class="mt-1 space-y-3">
+            <input class="field" name="text" required maxlength="200" autocomplete="off" placeholder="What needs doing?" aria-label="New task">
+            <div class="flex gap-3">
+              <select class="field flex-1" name="priority" aria-label="Priority">
+                <option value="high">High priority</option>
+                <option value="medium" selected>Medium priority</option>
+                <option value="low">Low priority</option>
+              </select>
+              <button class="btn-solid">Add task</button>
+            </div>
+          </form>
+          <div id="task-list" class="mt-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BILLS -->
+    <section id="v-bills" aria-labelledby="h-bills" hidden>
+      <h1 id="h-bills" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink lg:pt-0 lg:text-3xl">Bills</h1>
+      <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-4">
+        <div class="du">
+          <p id="bill-total-label" class="text-muted"></p>
+          <output id="bill-total" class="mt-1 block nums text-4xl font-bold leading-tight text-c [overflow-wrap:anywhere]" aria-live="polite"></output>
+          <div class="mt-4 h-3 overflow-hidden rounded-sm bg-well" aria-hidden="true"><div id="bill-bar" class="h-full bg-c transition-[width]"></div></div>
+          <p id="bill-note" class="nums mt-3 text-sm text-muted"></p>
+          <div id="bill-earlier"></div>
+        </div>
+        <div class="du">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="-ml-3 flex items-center">
+              <button class="icon-btn" data-act="bill-prev" aria-label="Previous month"><svg class="ico size-5"><use href="#i-left"/></svg></button>
+              <h2 id="bill-month" class="min-w-32 text-center text-lg font-bold" aria-live="polite"></h2>
+              <button class="icon-btn" data-act="bill-next" aria-label="Next month"><svg class="ico size-5"><use href="#i-right"/></svg></button>
+            </div>
+            <button class="btn-solid" data-act="add-bill"><svg class="ico size-5"><use href="#i-plus"/></svg>Add bill</button>
+          </div>
+          <div id="bill-list" class="mt-3"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg" class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-xl border-[5px] border-bezel bg-sheet p-5 text-ink" aria-labelledby="dlg-title"></dialog>
+<div id="toast" role="status" class="fixed inset-x-4 bottom-28 z-30 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-4 rounded-xl bg-ink px-5 py-2 text-sheet lg:bottom-8" hidden></div>
+<input type="file" id="import-file" accept=".json,application/json" hidden>
+<input type="file" id="canvas-file" accept=".ics,text/calendar" hidden>
+
+<script>
+'use strict';
+/* ============================================================
+   1. Helpers
+   ============================================================ */
+const KEY = 'my-planner-v1';
+const $ = (sel) => document.querySelector(sel);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const money = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
+const icon = (name, size = 'size-5') => `<svg class="ico ${size}"><use href="#i-${name}"/></svg>`;
+
+/* Dates are kept as plain "YYYY-MM-DD" text in local time, so nothing shifts by a day. */
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d || 1); };
+const today = () => ymd(new Date());
+const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return ymd(d); };
+const addMonths = (ym, n) => { const d = toDate(ym); d.setMonth(d.getMonth() + n); return ymd(d).slice(0, 7); };
+const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+const fmt = (s, opts) => toDate(s).toLocaleDateString('en-US', opts);
+const monthName = (ym) => fmt(ym, { month: 'long' });
+const monthLabel = (ym) => ym.slice(0, 4) === today().slice(0, 4) ? monthName(ym) : fmt(ym, { month: 'long', year: 'numeric' });
+const longDay = (s) => fmt(s, { weekday: 'long', month: 'long', day: 'numeric' });
+function when(s) {
+  const t = today();
+  if (s === t) return 'Today';
+  if (s === addDays(t, 1)) return 'Tomorrow';
+  if (s === addDays(t, -1)) return 'Yesterday';
+  if (s > t && s < addDays(t, 7)) return fmt(s, { weekday: 'long' });
+  const opts = { month: 'short', day: 'numeric' };
+  if (s.slice(0, 4) !== t.slice(0, 4)) opts.year = 'numeric';
+  return fmt(s, opts);
+}
+
+/* ============================================================
+   2. Saved data
+   ============================================================ */
+const GRADES = { 'A+': 4, 'A': 4, 'A-': 3.7, 'B+': 3.3, 'B': 3, 'B-': 2.7, 'C+': 2.3, 'C': 2, 'C-': 1.7, 'D+': 1.3, 'D': 1, 'D-': 0.7, 'F': 0 };
+const canParse = (u) => { try { new URL(u); return true; } catch (e) { return false; } };
+const VIEWS = ['home', 'school', 'schedule', 'focus', 'bills'];
+const PRIORITY = { high: 0, medium: 1, low: 2 };
+const LENGTH = { focus: 25 * 60, break: 5 * 60 };
+
+/* Rebuilds the data from anything (old saves, an imported file), dropping whatever isn't valid. */
+function clean(raw) {
+  raw = raw && typeof raw === 'object' ? raw : {};
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+  const text = (v, max = 200) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) : '');
+  const isDate = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && ymd(toDate(v)) === v;
+  const isMonth = (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+  const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+  const rem = raw.remind && typeof raw.remind === 'object' ? raw.remind : { days: 1 };
+  const seen = new Set();
+  const id = (v) => { let i = typeof v === 'string' && /^[\w-]{1,40}$/.test(v) && !seen.has(v) ? v : uid(); seen.add(i); return i; };
+  const t = raw.timer && typeof raw.timer === 'object' ? raw.timer : {};
+  const mode = t.mode === 'break' ? 'break' : 'focus';
+
+  return {
+    theme: raw.theme === 'dark' || raw.theme === 'light' ? raw.theme : null,
+    view: VIEWS.includes(raw.view) ? raw.view : 'home',
+    lastExport: isDate(raw.lastExport) ? raw.lastExport : null,
+    base: Object.fromEntries(Object.entries(raw.base && typeof raw.base === 'object' ? raw.base : {}).filter(([, v]) => typeof v === 'string')),
+    assignments: list(raw.assignments).filter((a) => text(a.title) && isDate(a.due))
+      .map((a) => ({ id: id(a.id), title: text(a.title), course: text(a.course, 80), due: a.due, time: isTime(a.time) ? a.time : null, done: a.done === true, canvasId: text(a.canvasId) || null, link: typeof a.link === 'string' && /^https:\/\/[^\s/]+/.test(a.link) && canParse(a.link) ? a.link : null })),
+    blocks: list(raw.blocks).filter((b) => text(b.title) && isDate(b.date) && isTime(b.start) && isTime(b.end) && b.start !== b.end)
+      .map((b) => ({ id: id(b.id), kind: b.kind === 'study' ? 'study' : 'shift', title: text(b.title, 120), date: b.date, start: b.start, end: b.end, weekly: b.weekly === true, until: isDate(b.until) ? b.until : null,
+        skip: Array.isArray(b.skip) ? b.skip.filter(isDate) : [], remind: [0, 10, 30, 60, 120].includes(b.remind) ? b.remind : null, for: text(b.for, 40) || null })),
+    remind: { days: [0, 1, 2, 3, 7].includes(rem.days) ? rem.days : null, time: isTime(rem.time) ? rem.time : '18:00' },
+    courses: list(raw.courses)
+      .map((c) => ({ id: id(c.id), name: text(c.name, 80), credits: text(c.credits, 6), grade: c.grade in GRADES || c.grade === 'P' ? c.grade : '' })),
+    tasks: list(raw.tasks).filter((k) => text(k.text))
+      .map((k) => ({ id: id(k.id), text: text(k.text), priority: k.priority in PRIORITY ? k.priority : 'medium', daily: k.daily === true, doneOn: isDate(k.doneOn) ? k.doneOn : null })),
+    bills: list(raw.bills).filter((b) => text(b.name) && isDate(b.due))
+      .map((b) => {
+        const amounts = {};
+        for (const [m, v] of Object.entries(b.amounts || {})) if (isMonth(m) && Number.isFinite(+v) && +v >= 0) amounts[m] = +v;
+        if (!Object.keys(amounts).length) amounts[b.due.slice(0, 7)] = 0;
+        return {
+          id: id(b.id), name: text(b.name, 80), due: b.due, monthly: b.monthly === true,
+          day: b.day >= 1 && b.day <= 31 ? Math.round(b.day) : +b.due.slice(8),
+          end: isMonth(b.end) ? b.end : null, amounts,
+          paid: Array.isArray(b.paid) ? b.paid.filter(isMonth) : []
+        };
+      }),
+    timer: {
+      mode,
+      endsAt: Number.isFinite(t.endsAt) && t.endsAt > 0 ? t.endsAt : null,
+      left: t.left > 0 && t.left <= LENGTH[mode] ? +t.left : LENGTH[mode],
+      countDay: isDate(t.countDay) ? t.countDay : null,
+      count: t.count > 0 ? Math.round(t.count) : 0
+    }
+  };
+}
+
+function load() {
+  let text = null;
+  try { text = localStorage.getItem(KEY); } catch (e) { return clean(null); }
+  if (!text) return clean(null);
+  try { return clean(JSON.parse(text)); }
+  catch (e) {
+    try { localStorage.setItem(KEY + '-unreadable', text); } catch (e2) {}
+    return clean(null);
+  }
+}
+
+function save() { store_local(); schedulePush(); }
+function store_local() {
+  let ok = true;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { ok = false; }
+  $('#storage-warning').hidden = ok || syncState === 'on' || syncState === 'loading';
+}
+const commit = () => { save(); render(); };
+
+/* ============================================================
+   Sync. When this page is published on claude.ai, each item is also
+   kept in a private store that follows you between devices. Opened as
+   a plain file, none of this runs and data stays in the browser.
+
+   state.base remembers what was last in step, so a change here, a
+   change on another device and a deletion can be told apart.
+   ============================================================ */
+const LISTS = ['assignments', 'courses', 'tasks', 'bills', 'blocks'];
+const published = !!(window.claude && window.claude.use);
+let syncState = published ? 'loading' : 'off', store = null, saver = null, lastSnap = null, snapWhileBusy = false;
+let pushTimer = null, retryIn = 2000;
+const busy = new Set();
+
+const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',')}}` : JSON.stringify(v ?? null));
+function hash(v) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (const ch of canon(v)) { const c = ch.codePointAt(0); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (b >>> 0).toString(36) + (a >>> 0).toString(36);
+}
+function localDocs() {
+  const docs = new Map([['settings', { remind: state.remind }]]);
+  for (const l of LISTS) for (const x of state[l]) docs.set(`${l}.${x.id}`, x);
+  return docs;
+}
+
+/* Brings in what changed elsewhere. Anything changed only here is left for push(). */
+function merge(snap) {
+  const mine = localDocs(), theirs = new Map(snap.docs.map((d) => [d.id, d.data()]));
+  let changed = false;
+  for (const id of new Set([...mine.keys(), ...theirs.keys(), ...Object.keys(state.base)])) {
+    if (busy.has(id)) { snapWhileBusy = true; continue; }
+    const l = mine.has(id) ? hash(mine.get(id)) : undefined, r = theirs.has(id) ? hash(theirs.get(id)) : undefined, b = state.base[id];
+    if (l === r) { if (l === undefined) delete state.base[id]; else state.base[id] = l; continue; }
+    if (b === undefined ? r === undefined : l !== b) continue; /* new or edited here: keep it */
+    changed = take(id, theirs.get(id)) || changed;
+  }
+  return changed;
+}
+function take(id, data) {
+  if (id === 'settings') {
+    if (!data) return false;
+    state.remind = clean({ remind: data.remind }).remind;
+    state.base[id] = hash({ remind: state.remind });
+    return true;
+  }
+  const [list, itemId] = id.split('.');
+  if (!LISTS.includes(list)) return false;
+  const i = state[list].findIndex((x) => x.id === itemId);
+  if (!data) { delete state.base[id]; if (i >= 0) state[list].splice(i, 1); return i >= 0; }
+  const item = clean({ [list]: [{ ...data, id: itemId }] })[list][0];
+  if (!item) return false;
+  state.base[id] = hash(item);
+  if (i < 0) { state[list].push(item); state[list].sort((a, b) => (a.id < b.id ? -1 : 1)); return true; }
+  const same = hash(state[list][i]) === state.base[id];
+  Object.assign(state[list][i], item); /* keep the same object, in case its form is open */
+  return !same;
+}
+
+function schedulePush(ms = 500) { if (syncState !== 'on') return; clearTimeout(pushTimer); pushTimer = setTimeout(push, ms); }
+async function push() {
+  if (syncState !== 'on' || busy.size) return;
+  const mine = localDocs(), jobs = [];
+  for (const [id, doc] of mine) if (hash(doc) !== state.base[id]) jobs.push([id, JSON.parse(JSON.stringify(doc))]);
+  for (const id of Object.keys(state.base)) if (!mine.has(id)) jobs.push([id, null]);
+  if (!jobs.length) return;
+  jobs.forEach(([id]) => busy.add(id));
+  let failed = null;
+  const worker = async () => {
+    for (let job; (job = jobs.shift());) {
+      const [id, doc] = job;
+      try {
+        if (!failed) {
+          if (doc) await store.doc(id).set(doc); else await store.doc(id).delete();
+          if (doc) state.base[id] = hash(doc); else delete state.base[id];
+        }
+      } catch (e) { failed = e; }
+      busy.delete(id);
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  if (snapWhileBusy && lastSnap && !failed) { snapWhileBusy = false; if (merge(lastSnap)) render(); }
+  store_local();
+  if (failed) {
+    const gone = ['revoked', 'not_granted', 'capability_disabled', 'capability_removed', 'quota_exceeded', 'invalid_argument'].includes(failed.code);
+    syncNote(failed.code === 'quota_exceeded' ? 'Your synced planner is full, so new items stay on this device. Delete finished items to make room.' : 'Changes aren’t syncing right now. They’re saved on this device.');
+    if (gone && failed.code !== 'quota_exceeded') { syncState = 'failed'; return; }
+    retryIn = Math.min(retryIn * 2, 60000);
+    schedulePush(retryIn);
+  } else { retryIn = 2000; syncNote(''); schedulePush(50); }
+}
+function syncNote(text) { $('#sync-note').textContent = text; $('#sync-note').hidden = !text; }
+
+async function startSync() {
+  if (!published) return;
+  window.claude.use('downloads').then((d) => { saver = d; }, () => {});
+  const slow = setTimeout(() => { if (syncState === 'loading') { syncState = 'waiting'; syncNote('Can’t reach your synced planner yet. Anything you add is kept on this device until it connects.'); render(); } }, 10000);
+  const off = () => { clearTimeout(slow); syncState = 'failed'; syncNote('This page can’t sync here, so changes stay on this device.'); render(); };
+  try {
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    const id = db && user ? await user.id() : null;
+    if (!id) return off();
+    store = db.collection('data/users/' + id);
+    store.onSnapshot((snap) => {
+      if (snap.metadata.fromCache) return; /* may be out of date */
+      const first = syncState !== 'on';
+      clearTimeout(slow); lastSnap = snap; syncState = 'on';
+      if (first) syncNote('');
+      const changed = merge(snap);
+      store_local();
+      if (changed || first) render();
+      schedulePush();
+    }, off);
+  } catch (e) { off(); }
+}
+
+let state = load();
+
+/* Not saved: which month and day you're looking at. */
+let calMonth = today().slice(0, 7);
+let billMonth = calMonth;
+let pickedDay = null;
+let shownDay = today();
+
+/* ============================================================
+   3. Bill logic. A repeating bill is one record; each month has
+      its own paid mark, and amount changes apply from then on.
+   ============================================================ */
+const billStarts = (b) => b.due.slice(0, 7);
+const billIn = (b, ym) => (b.monthly ? billStarts(b) <= ym && (!b.end || ym <= b.end) : billStarts(b) === ym);
+const billDate = (b, ym) => (b.monthly ? `${ym}-${pad(Math.min(b.day, lastDay(ym)))}` : b.due);
+function billAmount(b, ym) {
+  const months = Object.keys(b.amounts).sort();
+  const m = months.filter((k) => k <= ym).pop() || months[0];
+  return b.amounts[m];
+}
+const billsFor = (ym) => state.bills.filter((b) => billIn(b, ym))
+  .map((b) => ({ b, ym, date: billDate(b, ym), amount: billAmount(b, ym), paid: b.paid.includes(ym) }))
+  .sort((x, y) => x.date.localeCompare(y.date) || x.b.name.localeCompare(y.b.name));
+const sum = (items) => items.reduce((cents, i) => cents + Math.round(i.amount * 100), 0) / 100;
+function unpaidBefore(ym) {
+  const out = [];
+  for (let i = 12; i >= 1; i--) out.push(...billsFor(addMonths(ym, -i)).filter((o) => !o.paid));
+  return out;
+}
+
+/* ============================================================
+   4. Drawing
+   ============================================================ */
+const taskDone = (k) => (k.daily ? k.doneOn === today() : !!k.doneOn);
+/* Unfinished tasks carry over; finished ones stay until the day ends. */
+const todaysTasks = () => state.tasks.filter((k) => k.daily || !k.doneOn || k.doneOn === today())
+  .sort((a, b) => taskDone(a) - taskDone(b) || PRIORITY[a.priority] - PRIORITY[b.priority]);
+
+/* ============================================================
+   Schedule. Shifts and study time are "blocks". A weekly block is
+   one record that repeats; skipped days are listed on it.
+   ============================================================ */
+const at = (day, time) => { const d = toDate(day), [h, m] = time.split(':').map(Number); d.setHours(h, m, 0, 0); return d.getTime(); };
+const dueAt = (a) => at(a.due, a.time || '23:59');
+const clockTime = (time) => new Date(at('2026-01-01', time)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const hours = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return [h && `${h} h`, (m % 60 || !h) && `${m % 60} min`].filter(Boolean).join(' '); };
+const weekStart = (day) => addDays(day, -toDate(day).getDay());
+
+const blockOn = (b, day) => (b.weekly
+  ? day >= b.date && (!b.until || day <= b.until) && toDate(day).getDay() === toDate(b.date).getDay() && !b.skip.includes(day)
+  : b.date === day);
+const blocksOn = (day, list = state.blocks) => list.filter((b) => blockOn(b, day))
+  .map((b) => ({ b, day, from: at(day, b.start), to: at(b.end <= b.start ? addDays(day, 1) : day, b.end) }))
+  .sort((x, y) => x.from - y.from);
+function blocksFrom(first, days, list) {
+  const out = [];
+  for (let i = 0; i < days; i++) out.push(...blocksOn(addDays(first, i), list));
+  return out;
+}
+/* A study block that runs into a shift. */
+const clashes = (o) => o.b.kind === 'study' && blocksFrom(addDays(o.day, -1), 3).some((s) => s.b.kind === 'shift' && s.from < o.to && o.from < s.to);
+const nextStudyFor = (a) => {
+  const mine = state.blocks.filter((b) => b.for === a.id);
+  return mine.length ? blocksFrom(today(), 60, mine).find((o) => o.to > Date.now()) : null;
+};
+const blockTimes = (o) => `${clockTime(o.b.start)} to ${clockTime(o.b.end)}${o.b.end <= o.b.start ? ' next day' : ''}`;
+
+function blockRow(o, showDay) {
+  return `<li class="row">
+    <i class="mk ${o.b.kind}" style="--k:var(--${o.b.kind})"></i>
+    <div class="min-w-0 flex-1 [overflow-wrap:anywhere]"><span class="font-bold">${esc(o.b.title)}</span>
+      <span class="nums block text-sm text-muted">${showDay ? when(o.day) + ', ' : ''}${blockTimes(o)}</span>
+      ${clashes(o) ? '<span class="block text-sm font-bold text-bills">Overlaps a work shift</span>' : ''}</div>
+    <button class="icon-btn -mr-3" data-act="edit-block" data-id="${o.b.id}" data-day="${o.day}" aria-label="Edit ${esc(o.b.title)}">${icon('edit')}</button>
+  </li>`;
+}
+
+let week = weekStart(today());
+function renderSchedule() {
+  const t = today(), end = addDays(week, 6), short = { month: 'short', day: 'numeric' };
+  $('#week-title').textContent = `${fmt(week, short)} – ${week.slice(0, 7) === end.slice(0, 7) ? +end.slice(8) : fmt(end, short)}`;
+  $('#week-now').hidden = week === weekStart(t);
+  const all = blocksFrom(week, 7);
+  const total = (kind) => all.filter((o) => o.b.kind === kind).reduce((ms, o) => ms + o.to - o.from, 0);
+  $('#week-total').textContent = all.length ? `${hours(total('shift'))} of work and ${hours(total('study'))} of study this week.` : 'Nothing scheduled this week. Add your work shifts first, then plan study time around them.';
+
+  /* Each day is a strip from 6 AM to midnight; it starts earlier if something does. */
+  const early = blocksFrom(addDays(week, -1), 8).some((o) => [o.from, o.to].some((x) => { const h = new Date(x).getHours(); return h < 6 && !(x === o.to && new Date(x).getHours() + new Date(x).getMinutes() === 0); }));
+  const h0 = early ? 0 : 6, span = 24 - h0, step = early ? 4 : 3;
+  const marks = []; for (let h = h0; h < 24; h += step) marks.push(h);
+  const left = (h) => ((h - h0) / span) * 100;
+  let html = `<div class="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3"><span></span><div class="relative h-5 text-xs text-muted" aria-hidden="true">${marks.map((h) => `<span class="absolute" style="left:${left(h)}%">${h % 12 || 12}${h < 12 ? 'a' : 'p'}</span>`).join('')}</div></div>`;
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(week, i), zero = at(day, '00:00'), next = at(addDays(day, 1), '00:00');
+    const mine = blocksOn(day);
+    const bars = [...blocksOn(addDays(day, -1)).filter((o) => o.to > zero), ...mine].map((o) => {
+      const a = Math.max(h0, (Math.max(o.from, zero) - zero) / 36e5), b = Math.min(24, (Math.min(o.to, next) - zero) / 36e5);
+      return b > a ? `<b style="left:${left(a)}%;width:${left(b) - left(a)}%;background:var(--${o.b.kind})${o.b.kind === 'study' ? ';z-index:1' : ''}"></b>` : '';
+    }).join('');
+    const due = state.assignments.filter((x) => !x.done && x.due === day);
+    const now = day === t ? (Date.now() - zero) / 36e5 : -1;
+    html += `<div class="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3 border-t border-line py-2.5">
+      <div class="text-sm leading-tight ${day === t ? 'font-bold' : 'text-muted'}">${fmt(day, { weekday: 'short' })}<span class="nums block">${+day.slice(8)}</span></div>
+      <div class="min-w-0"><div class="track" aria-hidden="true">${marks.slice(1).map((h) => `<i style="left:${left(h)}%"></i>`).join('')}${bars}${now >= h0 ? `<i class="now" style="left:${left(now)}%"></i>` : ''}</div>
+        ${due.length ? `<p class="mt-2 flex items-start gap-2 text-sm [overflow-wrap:anywhere]"><i class="mk mt-1.5" style="--k:var(--school)"></i><span>Due: ${due.map((x) => esc(x.title)).join(', ')}</span></p>` : ''}
+        ${mine.length ? `<ul class="[&>li:last-child]:border-0">${mine.map((o) => blockRow(o)).join('')}</ul>` : ''}</div></div>`;
+  }
+  $('#week-rows').innerHTML = html;
+
+  $('#rem-days').value = state.remind.days ?? '';
+  if (document.activeElement !== $('#rem-time')) $('#rem-time').value = state.remind.time;
+  const p = !published && 'Notification' in window ? Notification.permission : 'none';
+  $('#alert-box').innerHTML = `<p class="mt-1 text-sm text-muted">Reminders chime here while this page is open.${p === 'granted' ? ' Desktop alerts are on.' : p === 'denied' ? ' Desktop alerts are blocked in this browser’s settings.' : ''}</p>${p === 'default' ? '<button class="btn-line mt-3 w-full" data-act="allow-alerts">Turn on desktop alerts</button>' : ''}`;
+}
+
+const LEADS = [['', 'No reminder'], ['0', 'When it starts'], ['10', '10 minutes before'], ['30', '30 minutes before'], ['60', '1 hour before'], ['120', '2 hours before']];
+function blockForm(kind, b, day, forId) {
+  const study = kind === 'study', open = state.assignments.filter((a) => !a.done || (b && a.id === b.for)).sort((x, y) => x.due.localeCompare(y.due));
+  const target = forId && find('assignments', forId);
+  const last = !b && !study && [...state.blocks].reverse().find((x) => x.kind === 'shift'); /* new shifts copy your last one */
+  const v = b || { title: target ? target.title : last ? last.title : '', start: last ? last.start : study ? '18:00' : '09:00', end: last ? last.end : study ? '19:00' : '17:00', weekly: false, remind: study ? 10 : 60, for: forId || '' };
+  openDialog(b ? (study ? 'Edit study time' : 'Edit shift') : study ? 'Plan study time' : 'Add shift', `<form class="space-y-4">
+    ${field(study ? 'What you’ll study' : 'Job', `<input class="field" name="title" required maxlength="120" autocomplete="off" value="${esc(v.title)}">`)}
+    ${study && open.length ? field('For an assignment', `<select class="field" name="for"><option value="">None</option>${open.map((a) => `<option value="${a.id}" ${a.id === v.for ? 'selected' : ''}>${esc(a.title)}</option>`).join('')}</select>`) : ''}
+    ${field('Date', `<input class="field" type="date" name="date" required max="2099-12-31" value="${day || today()}">`)}
+    <div class="grid grid-cols-2 gap-3">${field('Starts', `<input class="field" type="time" name="start" required value="${v.start}">`)}${field('Ends', `<input class="field" type="time" name="end" required value="${v.end}">`)}</div>
+    ${field('Remind me', `<select class="field" name="remind">${LEADS.map(([n, txt]) => `<option value="${n}" ${n === String(v.remind ?? '') ? 'selected' : ''}>${txt}</option>`).join('')}</select>`)}
+    <label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="check" name="weekly" ${v.weekly ? 'checked' : ''}>Repeats every week</label>
+    ${b && b.weekly ? '<p class="text-sm text-muted">Changes apply from this day on. Earlier weeks stay as they were.</p>' : ''}
+    <p id="dlg-error" role="alert" class="text-danger" hidden></p>
+    ${b && b.weekly ? `<div class="flex flex-col gap-2"><button class="btn-solid">Save</button><button type="button" class="btn-line text-danger" data-act="block-skip">Delete this day only</button><button type="button" class="btn-line text-danger" data-act="dlg-delete">Delete this day and later</button></div>`
+      : actions(b ? 'Save' : study ? 'Add study time' : 'Add shift', b && 'dlg-delete')}</form>`,
+  (f) => {
+    if (!f.title.trim()) return false;
+    if (f.start === f.end) { const e = $('#dlg-error'); e.textContent = 'The start and end are the same time. Change one of them.'; e.hidden = false; return false; }
+    const next = { kind, title: f.title.trim(), date: f.date, start: f.start, end: f.end, weekly: !!f.weekly, until: b ? b.until : null, skip: b ? [...b.skip] : [], remind: f.remind === '' ? null : +f.remind, for: f.for || null };
+    if (next.until && next.until < next.date) next.until = null;
+    if (b && b.weekly && day > b.date) { b.until = addDays(day, -1); state.blocks.push({ id: uid(), ...next }); }
+    else if (b) Object.assign(b, next);
+    else state.blocks.push({ id: uid(), ...next });
+    week = weekStart(f.date);
+  });
+  dlg.onSkip = () => { b.skip.push(day); commit(); toast(`Deleted ${b.title} on ${fmt(day, { month: 'short', day: 'numeric' })}.`, { label: 'Undo', run: () => { b.skip = b.skip.filter((d) => d !== day); commit(); } }); };
+  dlg.onDelete = () => {
+    if (!(b.weekly && day > b.date)) return removeItem('blocks', b.id, b.title);
+    const before = b.until;
+    b.until = addDays(day, -1); commit();
+    toast(`Deleted ${b.title} from ${fmt(day, { month: 'short', day: 'numeric' })} on.`, { label: 'Undo', run: () => { b.until = before; commit(); } });
+  };
+}
+
+/* ============================================================
+   Instruments: round gauge, countdown, flight path
+   ============================================================ */
+function gauge({ value, max, step, text, label, color = 'var(--c)' }) {
+  const cx = 130, cy = 112, r = 96, A0 = 150, SW = 240;
+  const p = (deg, rad) => { const a = (deg * Math.PI) / 180; return [(cx + rad * Math.cos(a)).toFixed(2), (cy + rad * Math.sin(a)).toFixed(2)]; };
+  const deg = (v) => A0 + (SW * Math.min(max, Math.max(0, v))) / max;
+  const arc = (from, to, rad) => { const [x1, y1] = p(from, rad), [x2, y2] = p(to, rad); return `M${x1} ${y1}A${rad} ${rad} 0 ${to - from > 180 ? 1 : 0} 1 ${x2} ${y2}`; };
+  let ticks = '';
+  for (let v = 0; v <= max + 1e-9; v += step / 5) {
+    const i = Math.round(v / (step / 5)), big = i % 5 === 0, d = deg(v), [x1, y1] = p(d, r - (big ? 15 : 8)), [x2, y2] = p(d, r);
+    ticks += `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="var(--${big ? 'ink' : 'muted'})" stroke-width="${big ? 2.5 : 1.2}"/>`;
+    if (big) { const [x, y] = p(d, r - 29); ticks += `<text x="${x}" y="${+y + 5}" text-anchor="middle" font-size="14" fill="var(--ink)">${Math.round(v)}</text>`; }
+  }
+  const on = value !== null, d = deg(value || 0), [nx, ny] = p(d, r - 42), [bx, by] = p(d + 180, 14);
+  return `<svg viewBox="0 0 260 206" class="mx-auto block w-full max-w-sm" role="img" aria-label="${esc(label)}">
+    <path d="${arc(A0, A0 + SW, r)}" fill="none" stroke="var(--line)" stroke-width="2"/>
+    ${on && d > A0 + 0.5 ? `<path d="${arc(A0, d, r + 7)}" fill="none" stroke="${color}" stroke-width="7"/>` : ''}
+    ${ticks}
+    ${on ? `<path d="M${bx} ${by}L${nx} ${ny}" stroke="${color}" stroke-width="4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="${color}"/>` : ''}
+    <text class="digits" x="${cx}" y="196" text-anchor="middle" font-size="46" fill="${on ? color : 'var(--muted)'}">${text}</text></svg>`;
+}
+
+/* Counts down to the next assignment, or the next shift or study time if nothing is due. */
+function nextUp() {
+  const now = Date.now();
+  const a = state.assignments.filter((x) => !x.done && dueAt(x) > now).sort((x, y) => dueAt(x) - dueAt(y))[0];
+  if (a) return { to: dueAt(a), title: a.title, sub: `${a.course ? a.course + ', due ' : 'Due '}${whenLow(a.due)} at ${clockTime(a.time || '23:59')}`, kind: 'school' };
+  const o = blocksFrom(today(), 14).find((x) => x.from > now);
+  return o ? { to: o.from, title: o.b.title, sub: `Starts ${whenLow(o.day)} at ${clockTime(o.b.start)}`, kind: o.b.kind } : null;
+}
+const whenLow = (day) => when(day).replace(/^(Today|Tomorrow|Yesterday)$/, (s) => s.toLowerCase());
+let target = null;
+function renderCountdown() {
+  target = nextUp();
+  $('#countdown').innerHTML = target
+    ? `<p class="font-bold">T-minus</p><p id="tminus" role="timer" class="nums text-[2.6rem] font-bold leading-tight sm:text-6xl" style="color:var(--${target.kind})"></p>
+       <p class="mt-1 text-lg font-bold [overflow-wrap:anywhere]">${esc(target.title)}</p><p class="nums text-sm text-muted">${esc(target.sub)}</p>`
+    : '<p class="text-lg font-bold">Nothing on the clock</p><p class="mt-1 text-muted">Add an assignment and the countdown to its deadline starts here.</p>';
+  tickCountdown();
+}
+function tickCountdown() {
+  const el = $('#tminus');
+  if (!el || !target) return;
+  const s = Math.floor((target.to - Date.now()) / 1000);
+  if (s < 0) return renderHome();
+  const d = Math.floor(s / 86400), hms = `${pad(Math.floor(s / 3600) % 24)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  el.textContent = d ? `${d}d ${hms}` : hms;
+}
+
+/* The next 8 days drawn as a climb. Everything sits at its real time along the path. */
+function renderFlight() {
+  const box = $('#flight'), W = box.clientWidth;
+  if (!W) return;
+  const small = W < 600, H = small ? 190 : 270, L = 10, R = 14, base = H - 30, t = today();
+  const t0 = at(t, '00:00'), t1 = at(addDays(t, 8), '00:00');
+  const u = (ms) => Math.min(1, Math.max(0, (ms - t0) / (t1 - t0)));
+  const X = (k) => L + k * (W - L - R), Y = (k) => base - 16 - (base - 52) * Math.pow(k, 1.9);
+  const path = (a, b) => { let s = ''; const n = Math.max(2, Math.ceil((b - a) * 60)); for (let i = 0; i <= n; i++) { const k = a + ((b - a) * i) / n; s += `${i ? 'L' : 'M'}${X(k).toFixed(1)} ${Y(k).toFixed(1)}`; } return s; };
+  const now = u(Date.now());
+
+  let svg = '';
+  for (let i = 0; i < 8; i++) {
+    const day = addDays(t, i), k = i / 8;
+    svg += `<path d="M${X(k)} ${base}V${Y(k) + 5}" stroke="var(--line)"/><text x="${X(k + 1 / 16)}" y="${H - 10}" text-anchor="middle" font-size="${small ? 12 : 14}" ${i ? 'fill="var(--muted)"' : 'fill="var(--ink)" font-weight="700"'}>${small ? fmt(day, { weekday: 'short' }) : fmt(day, { weekday: 'short', day: 'numeric' }).replace(/^(\d+) (\w+)$/, '$2 $1')}</text>`;
+  }
+  svg += `<path d="M${L} ${base}H${W - R}" stroke="var(--line)"/><path d="${path(now, 1)}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/><path d="${path(0, now)}" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
+  for (const o of blocksFrom(addDays(t, -1), 9)) if (o.to > t0 && o.from < t1) svg += `<path d="${path(u(o.from), Math.max(u(o.to), u(o.from) + 0.004))}" fill="none" stroke="var(--${o.b.kind})" stroke-width="7"><title>${esc(o.b.title)}, ${when(o.day)}, ${blockTimes(o)}</title></path>`;
+
+  const pts = [
+    ...state.assignments.map((a) => ({ ms: dueAt(a), kind: 'school', done: a.done, name: a.title })),
+    ...[t.slice(0, 7), addMonths(t.slice(0, 7), 1)].flatMap(billsFor).map((o) => ({ ms: at(o.date, '12:00'), kind: 'bills', done: o.paid, name: o.b.name }))
+  ].filter((p) => p.ms >= t0 && p.ms < t1).sort((a, b) => a.ms - b.ms);
+  let lastX = -99, stack = 0;
+  for (const p of pts) {
+    /* Keep late-night deadlines clearly inside their own day. */
+    const x = Math.min(X(u(p.ms)), X((Math.floor(u(p.ms) * 8 + 1e-6) + 1) / 8) - 10), k = (x - L) / (W - L - R);
+    stack = x - lastX < 12 ? stack + 1 : 0; if (!stack) lastX = x;
+    const cx = stack ? lastX : x, y = Y(k) - stack * 17, paint = p.done ? `fill="var(--screen)" stroke="var(--${p.kind})" stroke-width="2"` : `fill="var(--${p.kind})" stroke="var(--screen)" stroke-width="2"`;
+    svg += `<g><title>${esc(p.name)}</title>${p.kind === 'school' ? `<circle cx="${cx}" cy="${y}" r="7" ${paint}/>` : `<path d="M${cx} ${y - 8}l8 8-8 8-8-8z" ${paint}/>`}</g>`;
+  }
+  const a = (Math.atan2(Y(now + 0.004) - Y(now), X(now + 0.004) - X(now)) * 180) / Math.PI;
+  svg += `<path transform="translate(${X(now).toFixed(1)} ${Y(now).toFixed(1)}) rotate(${a.toFixed(1)})" d="M15 0L-9 -9L-4 0L-9 9Z" fill="var(--ink)" stroke="var(--screen)" stroke-width="2" stroke-linejoin="round"><title>Now</title></path>`;
+  const n = (kind) => pts.filter((p) => p.kind === kind && !p.done).length;
+  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block" role="img" aria-label="The next 8 days: ${plural(n('school'), 'assignment')} and ${plural(n('bills'), 'bill')} due.">${svg}</svg>`;
+}
+
+/* ============================================================
+   Calendar files: read the Canvas one, write one for your phone
+   ============================================================ */
+function parseIcs(text) {
+  const events = []; let ev = null;
+  for (const line of text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
+    if (line === 'BEGIN:VEVENT') ev = {};
+    else if (line === 'END:VEVENT') { if (ev) events.push(ev); ev = null; }
+    else if (ev) {
+      const m = line.match(/^([A-Z-]+)((?:;(?:"[^"]*"|[^:"])*)?):(.*)$/);
+      if (m && !(m[1] in ev)) ev[m[1]] = m[3].replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
+    }
+  }
+  return events;
+}
+function icsDue(v) {
+  const m = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)\d\d(Z)?)?/.exec(v || '');
+  if (!m) return null;
+  if (!m[4]) return { due: `${m[1]}-${m[2]}-${m[3]}`, time: null };
+  const d = m[6] ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5])) : new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]);
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return { due: ymd(d), time: time === '23:59' ? null : time };
+}
+function canvasForm() {
+  const known = state.assignments.find((a) => a.link);
+  openDialog('Import from Canvas', `<ol class="list-decimal space-y-2 pl-5">
+      <li>On a laptop, open Canvas and click <b>Calendar</b>.${known ? ` <a class="text-link" target="_blank" rel="noopener" href="${esc(new URL(known.link).origin)}/calendar">Open it now</a>` : ''}</li>
+      <li>Click <b>Calendar Feed</b>, then <b>Click to view Calendar Feed</b>. A file ending in .ics downloads.</li>
+      <li>Choose that file here.</li></ol>
+    <button class="btn-solid mt-5 w-full" data-act="canvas-pick">Choose Canvas file</button>
+    <p class="mt-4 text-sm text-muted">Import a new file any time to pick up new work and changed due dates. Your checkmarks stay. Canvas doesn’t say what you’ve turned in, so assignments already past due are left out.</p>
+    <p id="import-error" role="alert" class="mt-3 text-danger" hidden></p>`);
+}
+async function importCanvas(file) {
+  const fail = (msg) => { const e = $('#import-error'); if (e) { e.textContent = msg; e.hidden = false; } };
+  const events = parseIcs(await file.text()).filter((e) => /assignment/i.test(e.UID || ''));
+  if (!events.length) return fail('No Canvas assignments in that file. Choose the .ics file from the Calendar Feed link in Canvas.');
+  const old = state.assignments.map((a) => ({ ...a }));
+  let added = 0, changed = 0, past = 0;
+  for (const e of events) {
+    const d = icsDue(e.DTSTART), m = /^(.*\S)\s*\[([^\]]+)\]$/.exec(e.SUMMARY || '');
+    const title = (m ? m[1] : e.SUMMARY || '').slice(0, 200), course = (m ? m[2] : '').slice(0, 80);
+    if (!d || !title) continue;
+    const link = /^https:\/\/\S+$/.test(e.URL || '') ? e.URL : null, have = state.assignments.find((a) => a.canvasId === e.UID);
+    if (have) { if (have.title !== title || have.due !== d.due || have.time !== d.time) changed++; Object.assign(have, { title, course: course || have.course, ...d, link }); }
+    else if (dueAt(d) < Date.now()) past++;
+    else { state.assignments.push({ id: uid(), title, course, ...d, done: false, canvasId: e.UID.slice(0, 200), link }); added++; }
+  }
+  dlg.close(); commit();
+  toast(`${added || changed ? [added && `Added ${plural(added, 'assignment')}.`, changed && `Updated ${changed}.`].filter(Boolean).join(' ') : 'You’re up to date with Canvas.'}${past ? ` Left out ${past} already past due.` : ''}`,
+    added || changed ? { label: 'Undo', run: () => { state.assignments = old; commit(); } } : null, 12000);
+}
+
+function icsForm() {
+  const box = (name, label) => `<label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="check" name="${name}" checked>${label}</label>`;
+  openDialog('Add to my calendar', `<form><p>This downloads a file. Open it on your phone or laptop to add everything to your calendar.</p>
+    <div class="mt-3">${box('study', 'Study time')}${box('shift', 'Work shifts')}${box('school', 'Assignment due dates')}${box('bills', 'Bills due in the next 3 months')}</div>
+    <p class="mt-2 text-sm text-muted">Apple Calendar keeps the reminder times you set here. Google Calendar may use its own default reminder instead. Changes you make later need a new download.</p>
+    <p id="dlg-error" role="alert" class="mt-3 text-danger" hidden></p><button class="btn-solid mt-5 w-full">Download calendar file</button></form>`,
+  (f) => {
+    const { text, count } = buildIcs(f);
+    if (!count) { const e = $('#dlg-error'); e.textContent = 'There’s nothing coming up in what you picked.'; e.hidden = false; return false; }
+    download(text, 'flight-deck.ics', 'text/calendar').then((ok) => { if (ok) toast(`Calendar file saved with ${plural(count, 'entry', 'entries')}. Open it to add them.`); });
+  });
+}
+function buildIcs(want) {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+  const txt = (s) => String(s).replace(/([\\;,])/g, '\\$1').replace(/\n/g, ' '), d8 = (day) => day.replace(/-/g, ''), t6 = (time) => time.replace(':', '') + '00';
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Flight deck//EN', 'CALSCALE:GREGORIAN'];
+  let count = 0;
+  const add = (id, title, lines, trigger) => {
+    count++;
+    out.push('BEGIN:VEVENT', `UID:${id}@flight-deck`, `DTSTAMP:${stamp}`, `SEQUENCE:${Math.floor(Date.now() / 1000)}`, `SUMMARY:${txt(title)}`, ...lines,
+      ...(trigger ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${txt(title)}`, `TRIGGER:${trigger}`, 'END:VALARM'] : []), 'END:VEVENT');
+  };
+  for (const b of state.blocks) if (want[b.kind] && (b.weekly ? !b.until || b.until >= today() : b.date >= today())) {
+    const lines = [`DTSTART;TZID=${zone}:${d8(b.date)}T${t6(b.start)}`, `DTEND;TZID=${zone}:${d8(b.end <= b.start ? addDays(b.date, 1) : b.date)}T${t6(b.end)}`];
+    if (b.weekly) {
+      lines.push('RRULE:FREQ=WEEKLY' + (b.until ? `;UNTIL=${new Date(at(b.until, '23:59')).toISOString().replace(/[-:]|\.\d+/g, '')}` : ''));
+      b.skip.forEach((s) => lines.push(`EXDATE;TZID=${zone}:${d8(s)}T${t6(b.start)}`));
+    }
+    add(b.id, (b.kind === 'study' ? 'Study: ' : 'Work: ') + b.title, lines, b.remind === null ? null : `-PT${b.remind}M`);
+  }
+  const { days, time } = state.remind, [h, m] = time.split(':').map(Number);
+  const mins = days === null ? null : h * 60 + m - days * 1440, lead = mins === null ? null : `${mins < 0 ? '-' : ''}PT${Math.abs(mins)}M`;
+  const allDay = (day) => [`DTSTART;VALUE=DATE:${d8(day)}`, `DTEND;VALUE=DATE:${d8(addDays(day, 1))}`, 'TRANSP:TRANSPARENT'];
+  if (want.school) for (const a of state.assignments) if (!a.done && a.due >= today()) add(a.id, `Due${a.time ? ' ' + clockTime(a.time) : ''}: ${a.title}${a.course ? ` (${a.course})` : ''}`, allDay(a.due), lead);
+  if (want.bills) for (let i = 0; i < 3; i++) for (const o of billsFor(addMonths(today().slice(0, 7), i))) if (!o.paid && o.date >= today()) add(`${o.b.id}-${o.ym}`, `Bill: ${o.b.name} ${money(o.amount)}`, allDay(o.date), lead);
+  out.push('END:VCALENDAR');
+  /* Long lines have to be folded in this format. */
+  return { count, text: out.map((l) => { const c = [...l], parts = []; while (c.length) parts.push(c.splice(0, 60).join('')); return parts.join('\r\n '); }).join('\r\n') + '\r\n' };
+}
+/* Resolves true once the file is handed over. */
+async function download(text, name, type) {
+  if (published) {
+    try { if (!saver) throw {}; await saver.save({ filename: name, data: text }); return true; }
+    catch (e) { if (e.code !== 'declined') toast(e.code === 'rate_limited' ? 'A download is already waiting for your answer.' : 'Files can’t be saved here. Open this page in a web browser and try again.'); return false; }
+  }
+  const url = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return true;
+}
+
+/* ============================================================
+   Reminders while the page is open
+   ============================================================ */
+function reminders() {
+  const t = today(), out = [], { days, time } = state.remind;
+  for (const o of blocksFrom(t, 2)) if (o.b.remind !== null) out.push({ ms: o.from - o.b.remind * 60000, text: `${o.b.kind === 'study' ? 'Study time' : 'Work shift'}: ${o.b.title} at ${clockTime(o.b.start)}` });
+  if (days !== null) {
+    const day = addDays(t, days), ms = at(t, time), rel = whenLow(day);
+    for (const a of state.assignments) if (!a.done && a.due === day) out.push({ ms, text: `${a.title} is due ${rel}` });
+    for (const o of billsFor(day.slice(0, 7))) if (!o.paid && o.date === day) out.push({ ms, text: `${o.b.name} bill, ${money(o.amount)}, is due ${rel}` });
+  }
+  return out;
+}
+let checkedAt = Date.now() - 30 * 60000;
+try { checkedAt = Math.max(checkedAt, +localStorage.getItem(KEY + '-checked') || 0); } catch (e) {}
+function checkReminders() {
+  const now = Date.now();
+  try { checkedAt = Math.max(checkedAt, +localStorage.getItem(KEY + '-checked') || 0); } catch (e) {}
+  const due = reminders().filter((r) => r.ms > checkedAt && r.ms <= now);
+  checkedAt = now;
+  try { localStorage.setItem(KEY + '-checked', now); } catch (e) {}
+  if (!due.length) return;
+  const text = due.map((r) => r.text).join('. ') + '.';
+  toast(text, null, 30000);
+  if (audio) playChime(0); /* browsers allow sound only after you've touched the page */
+  try { if (Notification.permission === 'granted') new Notification('Flight deck', { body: text }); } catch (e) {}
+}
+
+
+const editBtn = (kind, id, label, extra = '') =>
+  `<button class="icon-btn -mr-3" data-act="edit-${kind}" data-id="${id}" ${extra} aria-label="Edit ${esc(label)}">${icon('edit')}</button>`;
+
+function assignmentRow(a, where) {
+  const late = !a.done && dueAt(a) < Date.now(), study = !a.done && nextStudyFor(a);
+  return `<li class="row">
+    <input type="checkbox" class="check" id="${where}-a-${a.id}" data-act="toggle-assignment" data-id="${a.id}" ${a.done ? 'checked' : ''} style="accent-color:var(--school)">
+    <label for="${where}-a-${a.id}" class="min-w-0 flex-1 [overflow-wrap:anywhere]">
+      <span class="${a.done ? 'text-muted line-through' : 'font-bold'}">${esc(a.title)}</span>
+      ${a.course ? `<span class="block text-sm text-muted">${esc(a.course)}</span>` : ''}
+      ${study ? `<span class="nums block text-sm text-study">Study ${whenLow(study.day)}, ${clockTime(study.b.start)}</span>` : ''}
+    </label>
+    <span class="shrink-0 text-sm ${late ? 'font-bold text-danger' : 'text-muted'}">${late ? 'Late, ' + whenLow(a.due) : when(a.due)}${a.time ? `<span class="nums block text-right">${clockTime(a.time)}</span>` : ''}</span>
+    ${editBtn('assignment', a.id, a.title)}
+  </li>`;
+}
+
+function billRow(o, where) {
+  const late = !o.paid && o.date < today();
+  return `<li class="row">
+    <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
+      <span class="${o.paid ? 'text-muted' : 'font-bold'}">${esc(o.b.name)}</span>
+      <span class="block text-sm ${late ? 'font-bold text-danger' : 'text-muted'}">${late ? 'Overdue, ' + whenLow(o.date) : when(o.date)}</span>
+    </div>
+    <span class="nums shrink-0 ${o.paid ? 'text-muted line-through' : 'font-bold'}">${money(o.amount)}</span>
+    <button role="switch" aria-checked="${o.paid}" aria-label="${esc(o.b.name)} paid" id="${where}-b-${o.b.id}-${o.ym}" data-act="toggle-bill" data-id="${o.b.id}" data-ym="${o.ym}" class="flex min-h-11 items-center gap-2 text-sm text-muted"><span class="switch"></span>Paid</button>
+    ${editBtn('bill', o.b.id, o.b.name, `data-ym="${o.ym}"`)}
+  </li>`;
+}
+
+const TAG = {
+  high: 'bg-danger-soft text-danger',
+  medium: 'bg-bills-soft text-bills',
+  low: 'bg-well text-muted'
+};
+function taskRow(k, where) {
+  const done = taskDone(k);
+  return `<li class="row">
+    <input type="checkbox" class="check" id="${where}-t-${k.id}" data-act="toggle-task" data-id="${k.id}" ${done ? 'checked' : ''} style="accent-color:var(--study)">
+    <label for="${where}-t-${k.id}" class="min-w-0 flex-1 [overflow-wrap:anywhere]">
+      <span class="${done ? 'text-muted line-through' : 'font-bold'}">${esc(k.text)}</span>
+      ${k.daily ? '<span class="block text-sm text-muted">Every day</span>' : ''}
+    </label>
+    <span class="shrink-0 rounded-md px-2 py-0.5 text-sm font-bold ${TAG[k.priority]}">${k.priority[0].toUpperCase() + k.priority.slice(1)}</span>
+    ${editBtn('task', k.id, k.text)}
+  </li>`;
+}
+
+function gpa() {
+  let points = 0, credits = 0, waiting = 0;
+  for (const c of state.courses) {
+    const cr = parseFloat(c.credits);
+    if (!(cr > 0) || !(c.grade in GRADES)) { if (c.grade !== 'P') waiting++; continue; }
+    points += GRADES[c.grade] * cr; credits += cr;
+  }
+  return { value: credits ? points / credits : null, credits, waiting };
+}
+
+/* Keep keyboard focus on the same control after a list is redrawn. */
+function keepFocus(draw) {
+  const was = document.activeElement, { act, id, day } = was.dataset || {};
+  const sel = was.id ? '#' + CSS.escape(was.id) : act ? `[data-act="${act}"]${id ? `[data-id="${id}"]` : ''}${day ? `[data-day="${day}"]` : ''}` : null;
+  draw();
+  if (sel && document.activeElement === document.body) document.querySelector(`main section:not([hidden]) ${sel}`)?.focus({ preventScroll: true });
+}
+
+const render = () => keepFocus(drawAll);
+function drawAll() {
+  document.body.dataset.view = state.view;
+  for (const v of VIEWS) $('#v-' + v).hidden = v !== state.view;
+  document.querySelectorAll('#tabs [data-go]').forEach((b) =>
+    b.dataset.go === state.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+
+  renderTheme(); renderHome(); renderSchool(); renderSchedule(); renderWork(); renderBills(); renderTimer();
+}
+
+function renderTheme() {
+  const dark = state.theme !== 'light';
+  document.documentElement.classList.toggle('dark', dark);
+  $('meta[name="theme-color"]').content = dark ? '#3B4E5C' : '#BCC9D2';
+  const label = dark ? 'Light mode' : 'Dark mode';
+  document.querySelectorAll('[data-theme-btn]').forEach((b) => {
+    b.setAttribute('aria-label', label);
+    b.querySelector('use').setAttribute('href', dark ? '#i-sun' : '#i-moon');
+  });
+  $('[data-theme-label]').textContent = label;
+}
+
+function renderHome() {
+  const t = today(), month = t.slice(0, 7);
+  $('#h-home').textContent = longDay(t);
+
+  const openWork = state.assignments.filter((a) => !a.done);
+  const soon = openWork.filter((a) => dueAt(a) >= Date.now() && a.due < addDays(t, 7)).length;
+  const late = openWork.filter((a) => dueAt(a) < Date.now()).length;
+  const monthBills = billsFor(month), owed = sum(monthBills.filter((o) => !o.paid));
+  const g = gpa();
+  const bits = [];
+  const link = (go, txt) => `<button class="text-link text-panel-ink" data-go="${go}">${txt}</button>`;
+  if (state.assignments.length) bits.push(`You have ${link('school', plural(soon, 'assignment'))} due in the next 7 days${late ? ` and ${late} running late` : ''}.`);
+  if (monthBills.length) bits.push(owed ? `${link('bills', money(owed))} is still unpaid for ${monthName(month)}.` : `Every ${link('bills', monthName(month) + ' bill')} is paid.`);
+  const shift = blocksFrom(t, 8).find((o) => o.b.kind === 'shift' && o.to > Date.now());
+  if (shift) bits.push(shift.from <= Date.now() ? `You’re ${link('schedule', 'at work')} until ${clockTime(shift.b.end)}.` : `Your ${link('schedule', 'next shift')} is ${whenLow(shift.day)} at ${clockTime(shift.b.start)}.`);
+  if (g.value !== null) bits.push(`Your semester GPA is ${link('school', g.value.toFixed(2))}.`);
+  $('#home-summary').innerHTML = syncState === 'loading' && !bits.length ? 'Loading your planner…' : bits.join(' ') || 'Add your assignments, shifts and bills, and they’ll all show up here.';
+
+  renderCountdown(); renderFlight(); renderCalendar();
+
+  /* Beside the calendar: the picked day, or everything coming up. */
+  const box = $('#home-agenda');
+  if (pickedDay) {
+    const a = state.assignments.filter((x) => x.due === pickedDay);
+    const b = billsFor(pickedDay.slice(0, 7)).filter((o) => o.date === pickedDay), c = blocksOn(pickedDay);
+    box.innerHTML = `<div class="flex min-h-11 items-center justify-between gap-3"><h2 class="title">${longDay(pickedDay)}</h2>
+        <button class="icon-btn -mr-3" data-act="cal-unpick" aria-label="Close this day and show what’s coming up">${icon('x')}</button></div>
+      ${a.length + b.length + c.length ? `<ul>${c.map((o) => blockRow(o)).join('')}${a.map((x) => assignmentRow(x, 'h')).join('')}${b.map((o) => billRow(o, 'h')).join('')}</ul>` : '<p class="mt-1 text-muted">Nothing on this day.</p>'}
+      <div class="mt-4 grid grid-cols-2 gap-2">
+        ${[['assignment', 'Assignment'], ['bill', 'Bill'], ['shift', 'Shift'], ['study', 'Study time']].map(([k, n]) => `<button class="btn-line" data-act="add-${k}" data-date="${pickedDay}">${icon('plus')}${n}</button>`).join('')}
+      </div>`;
+  } else {
+    const limit = addDays(t, 7);
+    const items = [
+      ...openWork.filter((a) => a.due <= limit).map((a) => ({ ms: dueAt(a), html: assignmentRow(a, 'h') })),
+      ...[...unpaidBefore(month), ...billsFor(month), ...billsFor(addMonths(month, 1))]
+        .filter((o) => !o.paid && o.date <= limit).map((o) => ({ ms: at(o.date, '12:00'), html: billRow(o, 'h') })),
+      ...blocksFrom(addDays(t, -1), 3).filter((o) => o.to > Date.now()).map((o) => ({ ms: o.from, html: blockRow(o, true) }))
+    ].sort((x, y) => x.ms - y.ms);
+    box.innerHTML = `<h2 class="title">Coming up</h2>
+      ${items.length ? `<ul>${items.slice(0, 8).map((i) => i.html).join('')}</ul>${items.length > 8 ? `<p class="mt-3 text-sm text-muted">And ${items.length - 8} more. Pick a day on the calendar to see the rest.</p>` : ''}`
+        : '<p class="text-muted">Nothing in the next 7 days.</p>'}
+      ${state.assignments.length ? '' : `<div class="mt-4 flex flex-wrap gap-3"><button class="btn-solid" data-act="add-assignment">Add assignment</button><button class="btn-line" data-act="canvas">Import from Canvas</button></div>`}`;
+  }
+
+  const tasks = todaysTasks().filter((k) => !taskDone(k));
+  $('#home-tasks').hidden = !tasks.length;
+  $('#home-tasks').innerHTML = tasks.length ? `<h2 class="title">Today’s tasks</h2>
+    <ul class="mt-1">${tasks.slice(0, 4).map((k) => taskRow(k, 'h')).join('')}</ul>
+    ${tasks.length > 4 ? `<button class="mt-2 min-h-11 text-sm font-bold text-muted underline underline-offset-4 hover:text-ink" data-go="focus">See all ${tasks.length} tasks</button>` : ''}` : '';
+}
+
+function renderCalendar() {
+  const t = today();
+  $('#cal-title').textContent = fmt(calMonth, { month: 'long', year: 'numeric' });
+  $('#cal-today').hidden = calMonth === t.slice(0, 7);
+
+  const byDay = {}; /* due dates first, so they're never the ones cut off */
+  const put = (day, kind, done) => (byDay[day] ||= []).push({ kind, done });
+  state.assignments.forEach((a) => { if (a.due.startsWith(calMonth)) put(a.due, 'school', a.done); });
+  billsFor(calMonth).forEach((o) => put(o.date, 'bills', o.paid));
+  blocksFrom(calMonth + '-01', lastDay(calMonth)).forEach((o) => put(o.day, o.b.kind, false));
+
+  const tabStop = pickedDay && pickedDay.startsWith(calMonth) ? pickedDay : t.startsWith(calMonth) ? t : calMonth + '-01';
+  let html = '<span></span>'.repeat(toDate(calMonth).getDay());
+  for (let d = 1; d <= lastDay(calMonth); d++) {
+    const day = `${calMonth}-${pad(d)}`;
+    const items = byDay[day] || [];
+    const n = (k) => items.filter((i) => i.kind === k).length;
+    const label = [longDay(day), day === t && 'today', n('school') && plural(n('school'), 'assignment'), n('bills') && plural(n('bills'), 'bill'), n('shift') && plural(n('shift'), 'work shift'), n('study') && plural(n('study'), 'study block')].filter(Boolean).join(', ');
+    const dots = items.slice(0, 4).map((i) => `<i class="mk ${i.kind}${i.done ? ' done' : ''}" style="--k:var(--${i.kind})"></i>`).join('');
+    html += `<button id="day-${day}" data-act="pick-day" data-day="${day}" tabindex="${day === tabStop ? 0 : -1}" aria-label="${label}" aria-pressed="${day === pickedDay}" ${day === t ? 'aria-current="date"' : ''}
+      class="flex h-14 flex-col items-center justify-start gap-1 rounded-lg pt-1.5 lg:h-16 ${day === pickedDay ? 'bg-c-soft ring-2 ring-c' : 'hover:bg-well'}">
+      <span class="nums grid size-7 place-items-center rounded-full ${day === t ? 'bg-c font-bold text-on' : ''}">${d}</span>
+      <span class="flex max-w-9 flex-wrap items-center justify-center gap-0.5">${dots}</span></button>`;
+  }
+  $('#cal-grid').innerHTML = html;
+}
+
+function renderSchool() {
+  const t = today();
+  const all = [...state.assignments].sort((a, b) => dueAt(a) - dueAt(b));
+  const open = all.filter((a) => !a.done), done = all.filter((a) => a.done).reverse();
+  const group = (title, items) => (items.length ? `<h3 class="mt-6 text-sm font-bold text-muted">${title}</h3><ul>${items.map((a) => assignmentRow(a, 's')).join('')}</ul>` : '');
+  const wasOpen = $('#done-box') && $('#done-box').open;
+  $('#school-list').innerHTML =
+    (all.length ? '' : '<p class="text-muted">No assignments yet. Add one, or bring them all in from Canvas.</p>') +
+    (all.length && !open.length ? '<p class="text-muted">Everything is turned in.</p>' : '') +
+    group('Late', open.filter((a) => dueAt(a) < Date.now())) +
+    group('Next 7 days', open.filter((a) => dueAt(a) >= Date.now() && a.due < addDays(t, 7))) +
+    group('Later', open.filter((a) => a.due >= addDays(t, 7))) +
+    (done.length ? `<details id="done-box" class="mt-6" ${wasOpen ? 'open' : ''}><summary class="min-h-11 py-2 text-sm font-bold text-muted">Done, ${done.length}</summary><ul>${done.map((a) => assignmentRow(a, 's')).join('')}</ul>
+      <button class="mt-3 min-h-11 text-sm font-bold text-muted underline underline-offset-4 hover:text-ink" data-act="clear-done">Delete finished assignments</button></details>` : '');
+
+  const grade = (g) => ['', ...Object.keys(GRADES), 'P'].map((v) => `<option value="${v}" ${v === g ? 'selected' : ''}>${v === '' ? 'Grade' : v === 'P' ? 'Pass' : v}</option>`).join('');
+  $('#gpa-rows').innerHTML = state.courses.map((c, i) => `
+    <div class="grid grid-cols-[1fr_1fr_2.75rem] gap-2 border-b border-line py-3 sm:grid-cols-[minmax(0,1fr)_5.5rem_6rem_2.75rem]">
+      <input id="c-name-${c.id}" class="field col-span-3 sm:col-span-1" data-course="${c.id}" data-k="name" value="${esc(c.name)}" maxlength="80" placeholder="Class name" aria-label="Class ${i + 1} name" autocomplete="off">
+      <input id="c-cred-${c.id}" class="field" data-course="${c.id}" data-k="credits" value="${esc(c.credits)}" type="number" min="0" max="30" step="0.5" inputmode="decimal" placeholder="Credits" aria-label="Class ${i + 1} credit hours">
+      <select id="c-grade-${c.id}" class="field" data-course="${c.id}" data-k="grade" aria-label="Class ${i + 1} grade">${grade(c.grade)}</select>
+      <button class="icon-btn" data-act="delete-course" data-id="${c.id}" aria-label="Remove ${esc(c.name || 'class ' + (i + 1))}">${icon('x')}</button>
+    </div>`).join('');
+  renderGpa();
+}
+
+function renderGpa() {
+  const g = gpa();
+  const shown = g.value === null ? '–' : g.value.toFixed(2);
+  $('#gpa-gauge').innerHTML = gauge({ value: g.value, max: 4, step: 1, text: shown, label: `Semester GPA: ${g.value === null ? 'none yet' : shown}` });
+  $('#gpa-note').textContent = g.value === null
+    ? (state.courses.length ? 'Fill in credit hours and a grade to see your GPA.' : 'Add a class with its credit hours and grade to see your GPA.')
+    : `Based on ${+g.credits.toFixed(2)} graded ${g.credits === 1 ? 'credit' : 'credits'}.${g.waiting ? ` ${plural(g.waiting, 'class', 'classes')} still missing a grade or credits.` : ''}`;
+}
+
+function renderWork() {
+  const tasks = todaysTasks(), left = tasks.filter((k) => !taskDone(k)).length;
+  $('#task-list').innerHTML = tasks.length
+    ? `<ul>${tasks.map((k) => taskRow(k, 'w')).join('')}</ul><p class="mt-3 text-sm text-muted">${left ? `${left} left. Unfinished tasks carry over to tomorrow.` : 'All done for today.'}</p>`
+    : '<p class="text-muted">No tasks for today. Add the first one above.</p>';
+}
+
+function renderBills() {
+  const items = billsFor(billMonth), unpaid = items.filter((o) => !o.paid), month = monthLabel(billMonth);
+  const total = sum(items), owed = sum(unpaid);
+  $('#bill-month').textContent = month;
+  $('#bill-total-label').textContent = `Left to pay in ${month}`;
+  $('#bill-total').textContent = money(owed);
+  $('#bill-bar').style.width = total ? ((total - owed) / total) * 100 + '%' : '0%';
+  $('#bill-note').textContent = !items.length ? 'No bills this month.'
+    : unpaid.length ? `${money(total - owed)} of ${money(total)} paid, ${plural(unpaid.length, 'bill')} to go.` : `All ${money(total)} paid.`;
+  $('#bill-list').innerHTML = items.length ? `<ul>${items.map((o) => billRow(o, 'b')).join('')}</ul>`
+    : `<p class="text-muted">No bills in ${month}. Add one, and choose “repeats every month” for things like rent.</p>`;
+
+  const now = today().slice(0, 7), old = billMonth === now ? unpaidBefore(now) : [];
+  $('#bill-earlier').innerHTML = old.length ? `<div class="mt-5 rounded-lg bg-danger-soft p-4"><p class="font-bold text-danger">Still unpaid from earlier months</p><ul class="mt-1">${
+    old.slice(-5).map((o) => `<li><button class="nums flex min-h-11 w-full items-center justify-between gap-3 text-left hover:underline" data-act="bill-goto" data-ym="${o.ym}"><span class="min-w-0 [overflow-wrap:anywhere]">${esc(o.b.name)}, ${monthLabel(o.ym)}</span><span>${money(o.amount)}</span></button></li>`).join('')}</ul></div>` : '';
+}
+
+/* ============================================================
+   5. Timer. Runs off the clock, not a counter, so it stays right
+      in a background tab and after a refresh.
+   ============================================================ */
+const secondsLeft = () => (state.timer.endsAt ? Math.max(0, (state.timer.endsAt - Date.now()) / 1000) : state.timer.left);
+const clock = (s) => { s = Math.ceil(s); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
+let ticker = null;
+
+function renderTimer() {
+  const t = state.timer, left = secondsLeft(), full = LENGTH[t.mode], running = !!t.endsAt;
+  $('#timer-gauge').innerHTML = gauge({ value: left / 60, max: full / 60, step: t.mode === 'focus' ? 5 : 1, text: clock(left), label: `${clock(left)} left`, color: t.mode === 'focus' ? 'var(--study)' : 'var(--school)' });
+  $('#timer-toggle').textContent = running ? 'Pause' : left < full ? 'Resume' : 'Start';
+  document.querySelectorAll('.t-mode').forEach((b) => {
+    const on = b.dataset.mode === t.mode;
+    b.setAttribute('aria-pressed', on);
+    b.classList.toggle('bg-c-soft', on); b.classList.toggle('text-muted', !on);
+  });
+  const n = t.countDay === today() ? t.count : 0;
+  $('#timer-count').textContent = n ? `${plural(n, 'focus session')} finished today.` : 'No focus sessions finished yet today.';
+  $('#focus-tab').innerHTML = running ? `<span class="hidden lg:inline">Focus </span><span class="nums">${clock(left)}</span>` : 'Focus';
+  document.title = running ? `${clock(left)} ${t.mode === 'focus' ? 'Focus' : 'Break'}` : 'Flight deck';
+}
+
+function tick() {
+  if (!state.timer.endsAt) { clearInterval(ticker); ticker = null; return; }
+  if (Date.now() >= state.timer.endsAt) finishTimer(true); else renderTimer();
+}
+const runTicker = () => { if (!ticker) ticker = setInterval(tick, 250); };
+
+function startTimer() {
+  const t = state.timer;
+  t.endsAt = Date.now() + t.left * 1000;
+  scheduleChime(t.left);
+  runTicker(); save(); renderTimer();
+}
+function pauseTimer() {
+  state.timer.left = Math.max(1, secondsLeft());
+  state.timer.endsAt = null;
+  cancelChime(); save(); renderTimer();
+}
+function setTimer(mode) {
+  Object.assign(state.timer, { mode, endsAt: null, left: LENGTH[mode] });
+  cancelChime(); save(); renderTimer();
+}
+function finishTimer(live) {
+  const t = state.timer, was = t.mode;
+  if (was === 'focus') {
+    const day = ymd(new Date(t.endsAt));
+    t.count = t.countDay === day ? t.count + 1 : 1;
+    t.countDay = day;
+  }
+  const next = was === 'focus' ? 'break' : 'focus';
+  Object.assign(t, { mode: next, endsAt: null, left: LENGTH[next] });
+  if (live) {
+    if (!chimeAlreadyPlayed()) { cancelChime(); playChime(0); }
+    queued = null;
+  }
+  save(); renderTimer();
+  toast(was === 'focus' ? 'Focus time is up. Take 5 minutes.' : 'Break’s over. Ready to focus?',
+    { label: next === 'break' ? 'Start break' : 'Start focus', run: startTimer }, 20000);
+}
+
+/* Chime: three soft bell notes, made in the browser so there's no sound file.
+   It is booked on the audio clock at Start, because browsers slow down
+   ordinary timers in background tabs. */
+let audio = null, queued = null;
+function getAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!audio) audio = new AC();
+  if (audio.state !== 'running') audio.resume().catch(() => {});
+  return audio;
+}
+function playChime(delay) {
+  const ac = getAudio();
+  if (!ac) return null;
+  const at = ac.currentTime + delay + 0.05, nodes = [];
+  [523.25, 659.25, 783.99].forEach((freq, i) => {
+    [[1, 0.16], [2, 0.04]].forEach(([mult, level]) => {
+      const osc = ac.createOscillator(), vol = ac.createGain(), s = at + i * 0.35;
+      osc.type = 'sine'; osc.frequency.value = freq * mult;
+      vol.gain.setValueAtTime(0.0001, s);
+      vol.gain.exponentialRampToValueAtTime(level, s + 0.03);
+      vol.gain.exponentialRampToValueAtTime(0.0001, s + 2.4);
+      osc.connect(vol).connect(ac.destination);
+      osc.start(s); osc.stop(s + 2.5);
+      nodes.push(osc);
+    });
+  });
+  return { at, nodes };
+}
+function scheduleChime(seconds) { cancelChime(); queued = playChime(seconds); }
+function cancelChime() { if (queued) queued.nodes.forEach((n) => { try { n.stop(); } catch (e) {} }); queued = null; }
+const chimeAlreadyPlayed = () => !!(queued && audio && audio.state === 'running' && audio.currentTime >= queued.at - 0.6);
+
+/* ============================================================
+   6. Pop-up forms, messages, backup
+   ============================================================ */
+const dlg = $('#dlg');
+let onSubmit = null;
+function openDialog(title, body, submit) {
+  onSubmit = submit;
+  dlg.innerHTML = `<div class="mb-4 flex items-center justify-between gap-3"><h2 id="dlg-title" class="text-xl font-bold">${esc(title)}</h2>
+    <button type="button" class="icon-btn -mr-3" data-act="close" aria-label="Close">${icon('x')}</button></div>${body}`;
+  dlg.showModal();
+  const first = dlg.querySelector('input, select');
+  if (first) first.focus();
+}
+const field = (label, control) => `<label class="block cursor-auto"><span class="mb-1 block font-bold">${label}</span>${control}</label>`;
+const actions = (saveLabel, del) => `<div class="flex gap-3 pt-2">${del ? `<button type="button" class="btn-line text-danger" data-act="${del}">Delete</button>` : ''}<button class="btn-solid flex-1">${saveLabel}</button></div>`;
+const find = (list, id) => state[list].find((x) => x.id === id);
+
+/* Removes an item and offers to put it back. */
+function removeItem(list, id, name) {
+  const i = state[list].findIndex((x) => x.id === id);
+  if (i < 0) return;
+  const [item] = state[list].splice(i, 1);
+  commit();
+  toast(`Deleted ${name}.`, { label: 'Undo', run: () => { state[list].splice(i, 0, item); commit(); } });
+}
+
+function assignmentForm(a, date) {
+  const names = [...new Set([...state.courses.map((c) => c.name), ...state.assignments.map((x) => x.course)].filter(Boolean))];
+  openDialog(a ? 'Edit assignment' : 'Add assignment', `<form class="space-y-4">
+    ${field('Assignment', `<input class="field" name="title" required maxlength="200" autocomplete="off" value="${esc(a ? a.title : '')}">`)}
+    ${field('Class', `<input class="field" name="course" maxlength="80" list="class-names" autocomplete="off" value="${esc(a ? a.course : '')}">`)}
+    <datalist id="class-names">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+    ${field('Due date', `<input class="field" type="date" name="due" required max="2099-12-31" value="${a ? a.due : date || today()}">`)}
+    ${field('Time due', `<input class="field" type="time" name="time" required value="${(a && a.time) || '23:59'}">`)}
+    ${a ? `<div class="flex flex-wrap gap-x-5"><button type="button" class="quiet text-study" data-act="plan-study">Plan study time</button>${a.link ? `<a class="quiet inline-flex items-center gap-1.5" target="_blank" rel="noopener" href="${esc(a.link)}">Open in Canvas${icon('link', 'size-4')}</a>` : ''}</div>` : ''}
+    ${actions(a ? 'Save assignment' : 'Add assignment', a && 'dlg-delete')}</form>`,
+  (f) => {
+    const v = { title: f.title.trim(), course: f.course.trim(), due: f.due, time: f.time === '23:59' ? null : f.time };
+    if (!v.title) return false;
+    if (a) Object.assign(a, v); else state.assignments.push({ id: uid(), ...v, done: false, canvasId: null, link: null });
+  });
+  dlg.onPlan = () => blockForm('study', null, a.due > today() ? addDays(a.due, -1) : today(), a.id);
+  dlg.onDelete = () => removeItem('assignments', a.id, a.title);
+}
+
+function taskForm(k) {
+  openDialog('Edit task', `<form class="space-y-4">
+    ${field('Task', `<input class="field" name="text" required maxlength="200" autocomplete="off" value="${esc(k.text)}">`)}
+    ${field('Priority', `<select class="field" name="priority">${['high', 'medium', 'low'].map((p) => `<option value="${p}" ${p === k.priority ? 'selected' : ''}>${p[0].toUpperCase() + p.slice(1)}</option>`).join('')}</select>`)}
+    <label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="check" name="daily" ${k.daily ? 'checked' : ''}>Repeat every day</label>
+    ${actions('Save task', 'dlg-delete')}</form>`,
+  (f) => {
+    if (!f.text.trim()) return false;
+    Object.assign(k, { doneOn: taskDone(k) ? today() : null, text: f.text.trim(), priority: f.priority, daily: !!f.daily });
+  });
+  dlg.onDelete = () => removeItem('tasks', k.id, k.text);
+}
+
+function billForm(b, ym, date) {
+  const shown = b ? billDate(b, ym) : date || (billMonth === today().slice(0, 7) ? today() : billMonth + '-01');
+  const running = b && b.monthly && billStarts(b) < ym; /* already has earlier months */
+  const range = b && b.monthly ? `min="${ym}-01" max="${ym}-${lastDay(ym)}"` : 'max="2099-12-31"';
+  openDialog(b ? 'Edit bill' : 'Add bill', `<form class="space-y-4">
+    ${field('Bill', `<input class="field" name="name" required maxlength="80" autocomplete="off" value="${esc(b ? b.name : '')}">`)}
+    ${field('Amount ($)', `<input class="field" type="number" name="amount" required min="0" max="9999999" step="0.01" inputmode="decimal" value="${b ? billAmount(b, ym) : ''}">`)}
+    ${field('Due date', `<input class="field" type="date" name="due" required ${range} value="${shown}">`)}
+    ${b ? (b.monthly ? `<p class="text-sm text-muted">This bill repeats every month. ${running ? `A new amount applies from ${monthName(ym)} on; earlier months stay as they were.` : 'Changes apply to every month.'}</p>` : '')
+      : '<label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="check" name="monthly" checked>Repeats every month</label>'}
+    ${actions(b ? 'Save bill' : 'Add bill', b && 'dlg-delete')}</form>`,
+  (f) => {
+    const name = f.name.trim(), amount = Math.round(parseFloat(f.amount) * 100) / 100;
+    if (!name || !(amount >= 0)) return false;
+    const m = f.due.slice(0, 7), day = +f.due.slice(8);
+    if (!b) {
+      state.bills.push({ id: uid(), name, due: f.due, day, monthly: !!f.monthly, end: null, amounts: { [m]: amount }, paid: [] });
+      billMonth = m;
+      return;
+    }
+    b.name = name;
+    if (b.monthly) {
+      if (f.due !== shown) { b.day = day; if (!running) b.due = f.due; }
+      if (amount !== billAmount(b, ym)) {
+        b.amounts[ym] = amount;
+        /* Like the form says: this month and every later one. */
+        for (const k of Object.keys(b.amounts)) if (k > ym) delete b.amounts[k];
+      }
+    } else {
+      if (b.paid.length) b.paid = [m];
+      b.due = f.due; b.day = day; b.amounts = { [m]: amount };
+      if (m !== ym) billMonth = m;
+    }
+  });
+  dlg.onDelete = () => {
+    if (!running) return removeItem('bills', b.id, b.name);
+    /* Stop it from this month on, and keep the history. */
+    const before = b.end;
+    b.end = addMonths(ym, -1);
+    commit();
+    toast(`Deleted ${b.name} from ${monthName(ym)} on. Earlier months are kept.`, { label: 'Undo', run: () => { b.end = before; commit(); } });
+  };
+}
+
+function backupForm() {
+  openDialog('Backup', `<p>${syncState === 'on' ? 'Your planner syncs to every device where you open this page signed in to your Claude account. Export a backup to keep your own copy.' : 'Everything here is saved only in this browser. Export a backup file to keep a copy, or to move everything to another device.'}</p>
+    <p class="mt-2 text-sm text-muted">${state.lastExport ? `Last exported: ${when(state.lastExport).toLowerCase().replace(/^([a-z]{3} \d)/, (s) => s[0].toUpperCase() + s.slice(1))}.` : 'You haven’t exported a backup yet.'}</p>
+    <div class="mt-5 flex flex-col gap-3 sm:flex-row"><button class="btn-solid flex-1" data-act="export">Export backup</button><button class="btn-line flex-1" data-act="import">Import backup</button></div>
+    <p id="import-error" role="alert" class="mt-4 text-danger" hidden></p>`);
+}
+
+async function exportBackup() {
+  const { view, timer, base, ...data } = state;
+  const text = JSON.stringify({ app: 'my-planner', version: 1, ...data, lastExport: today() }, null, 2);
+  if (!(await download(text, `flight-deck-backup-${today()}.json`, 'application/json'))) return;
+  state.lastExport = today();
+  save(); dlg.close();
+  toast('Backup exported.');
+}
+
+async function importBackup(file) {
+  const fail = (msg) => { const e = $('#import-error'); if (e) { e.textContent = msg; e.hidden = false; } };
+  let raw;
+  try { raw = JSON.parse(await file.text()); } catch (e) { return fail('That file can’t be read. Choose the .json file you exported from here.'); }
+  if (!raw || !['assignments', 'courses', 'tasks', 'bills', 'blocks'].some((k) => Array.isArray(raw[k]))) return fail('That file isn’t a backup. Choose the .json file you exported from here.');
+  const next = clean(raw);
+  next.view = state.view; next.timer = state.timer; next.base = state.base; next.theme = next.theme || state.theme;
+  const found = [plural(next.assignments.length, 'assignment'), plural(next.courses.length, 'class', 'classes'), plural(next.tasks.length, 'task'), plural(next.bills.length, 'bill'), plural(next.blocks.length, 'scheduled block')].join(', ');
+  openDialogAgain('Replace everything?', `<p>This backup has ${found}. Importing it replaces everything here now.</p>
+    <div class="mt-5 flex gap-3"><button class="btn-line flex-1" data-act="close">Cancel</button><button class="btn-solid flex-1" data-act="confirm-import">Replace</button></div>`);
+  dlg.onConfirm = () => {
+    const old = state;
+    state = next; dlg.close(); commit();
+    toast('Backup imported.', { label: 'Undo', run: () => { old.timer = state.timer; old.view = state.view; old.base = state.base; state = old; commit(); } }, 12000);
+  };
+}
+const openDialogAgain = (title, body) => { if (dlg.open) dlg.close(); openDialog(title, body); };
+
+let toastTimer = null, toastRun = null;
+function toast(msg, action, ms = 7000) {
+  clearTimeout(toastTimer);
+  toastRun = action ? action.run : null;
+  $('#toast').innerHTML = `<span class="py-1.5 [overflow-wrap:anywhere]">${esc(msg)}</span>${action ? `<button class="min-h-9 shrink-0 font-bold underline underline-offset-4" data-act="toast">${esc(action.label)}</button>` : ''}`;
+  $('#toast').hidden = false;
+  toastTimer = setTimeout(hideToast, ms);
+}
+function hideToast() { $('#toast').hidden = true; toastRun = null; }
+
+/* ============================================================
+   7. What each button does
+   ============================================================ */
+const ACT = {
+  theme() { state.theme = document.documentElement.classList.contains('dark') ? 'light' : 'dark'; commit(); },
+  backup: backupForm,
+  export: exportBackup,
+  import: () => $('#import-file').click(),
+  'confirm-import': () => dlg.onConfirm(),
+  close: () => dlg.close(),
+  'dlg-delete': () => { dlg.close(); dlg.onDelete(); },
+  toast: () => { const run = toastRun; hideToast(); if (run) run(); },
+
+  'cal-prev': () => { calMonth = addMonths(calMonth, -1); pickedDay = null; renderHome(); },
+  'cal-next': () => { calMonth = addMonths(calMonth, 1); pickedDay = null; renderHome(); },
+  'cal-today': () => { calMonth = today().slice(0, 7); pickedDay = null; renderHome(); },
+  'cal-unpick': () => { const d = pickedDay; pickedDay = null; renderHome(); $('#day-' + d)?.focus({ preventScroll: true }); },
+  'pick-day': (el) => { const d = el.dataset.day; pickedDay = pickedDay === d ? null : d; renderHome(); $('#day-' + d).focus({ preventScroll: true }); },
+
+  'add-assignment': (el) => assignmentForm(null, el.dataset.date),
+  'edit-assignment': (el) => assignmentForm(find('assignments', el.dataset.id)),
+  'toggle-assignment': (el) => { const a = find('assignments', el.dataset.id); a.done = !a.done; commit(); },
+  'clear-done': () => {
+    const old = state.assignments;
+    state.assignments = old.filter((a) => !a.done);
+    const gone = old.filter((a) => a.done);
+    commit();
+    toast(`Deleted ${plural(gone.length, 'finished assignment')}.`, { label: 'Undo', run: () => { state.assignments.push(...gone); commit(); } });
+  },
+  'plan-study': () => { dlg.close(); dlg.onPlan(); },
+  canvas: canvasForm,
+  'canvas-pick': () => $('#canvas-file').click(),
+
+  'add-shift': (el) => blockForm('shift', null, el.dataset.date || (week === weekStart(today()) ? today() : week)),
+  'add-study': (el) => blockForm('study', null, el.dataset.date || (week === weekStart(today()) ? today() : week)),
+  'edit-block': (el) => { const b = find('blocks', el.dataset.id); blockForm(b.kind, b, el.dataset.day); },
+  'block-skip': () => { dlg.close(); dlg.onSkip(); },
+  'week-prev': () => { week = addDays(week, -7); renderSchedule(); },
+  'week-next': () => { week = addDays(week, 7); renderSchedule(); },
+  'week-now': () => { week = weekStart(today()); renderSchedule(); },
+  'ics-form': icsForm,
+  'allow-alerts': async () => {
+    getAudio();
+    let p = 'denied';
+    try { p = await Notification.requestPermission(); } catch (e) {}
+    renderSchedule();
+    toast(p === 'granted' ? 'Desktop alerts are on.' : 'This browser didn’t allow alerts. Reminders will still chime while the page is open.');
+  },
+
+  'add-course': () => { const c = { id: uid(), name: '', credits: '3', grade: '' }; state.courses.push(c); commit(); $('#c-name-' + c.id).focus(); },
+  'delete-course': (el) => { const c = find('courses', el.dataset.id); removeItem('courses', c.id, c.name || 'the class'); },
+
+  'edit-task': (el) => taskForm(find('tasks', el.dataset.id)),
+  'toggle-task': (el) => { const k = find('tasks', el.dataset.id); k.doneOn = taskDone(k) ? null : today(); commit(); },
+
+  'add-bill': (el) => billForm(null, null, el.dataset.date),
+  'edit-bill': (el) => billForm(find('bills', el.dataset.id), el.dataset.ym),
+  'toggle-bill': (el) => {
+    const b = find('bills', el.dataset.id), ym = el.dataset.ym;
+    b.paid = b.paid.includes(ym) ? b.paid.filter((m) => m !== ym) : [...b.paid, ym];
+    commit();
+  },
+  'bill-prev': () => { billMonth = addMonths(billMonth, -1); renderBills(); },
+  'bill-next': () => { billMonth = addMonths(billMonth, 1); renderBills(); },
+  'bill-goto': (el) => { billMonth = el.dataset.ym; renderBills(); },
+
+  'timer-toggle': () => (state.timer.endsAt ? pauseTimer() : startTimer()),
+  'timer-reset': () => setTimer(state.timer.mode),
+  'timer-mode': (el) => { if (el.dataset.mode !== state.timer.mode) setTimer(el.dataset.mode); },
+  'chime-test': () => playChime(0)
+};
+
+document.addEventListener('click', (e) => {
+  if (e.target === dlg) { /* click on the dimmed area */
+    const r = dlg.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+    return;
+  }
+  const go = e.target.closest('[data-go]');
+  if (go) { state.view = go.dataset.go; if (state.view === 'bills') billMonth = today().slice(0, 7); if (state.view === 'schedule') week = weekStart(today()); commit(); scrollTo(0, 0); return; }
+  const el = e.target.closest('[data-act]');
+  if (el) ACT[el.dataset.act](el);
+});
+
+dlg.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (onSubmit && onSubmit(Object.fromEntries(new FormData(e.target))) !== false) { dlg.close(); commit(); }
+});
+
+$('#task-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target, text = f.elements.text.value.trim();
+  if (!text) return;
+  state.tasks.push({ id: uid(), text, priority: f.elements.priority.value, daily: false, doneOn: null });
+  f.elements.text.value = '';
+  commit();
+});
+
+/* GPA fields save as you type, without redrawing the field you're in. */
+$('#gpa-rows').addEventListener('input', (e) => {
+  const c = find('courses', e.target.dataset.course);
+  if (!c) return;
+  c[e.target.dataset.k] = e.target.value;
+  save(); renderGpa(); renderHome();
+});
+
+/* Arrow keys move around the calendar. */
+$('#cal-grid').addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+  if (!step || !e.target.dataset.day) return;
+  e.preventDefault();
+  const d = addDays(e.target.dataset.day, step);
+  if (!d.startsWith(calMonth)) { calMonth = d.slice(0, 7); pickedDay = null; renderHome(); }
+  $('#day-' + d).focus();
+});
+
+$('#import-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) importBackup(file);
+});
+
+$('#canvas-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) importCanvas(file);
+});
+
+$('#rem-days').addEventListener('change', (e) => { state.remind.days = e.target.value === '' ? null : +e.target.value; save(); });
+$('#rem-time').addEventListener('change', (e) => { if (e.target.value) { state.remind.time = e.target.value; save(); } });
+
+/* Keep two open tabs in step, instead of one overwriting the other. */
+addEventListener('storage', (e) => {
+  if (e.key !== KEY) return;
+  const view = state.view;
+  state = load(); state.view = view;
+  if (state.timer.endsAt) runTicker(); else cancelChime();
+  render();
+});
+
+/* After a refresh mid-session, the browser only allows sound once you touch the page. */
+addEventListener('pointerdown', () => { getAudio(); if (state.timer.endsAt && !queued) scheduleChime(secondsLeft()); });
+
+/* Roll over to the new day if the page is left open past midnight. */
+function newDay() {
+  if (shownDay === today()) return;
+  if (calMonth === shownDay.slice(0, 7)) calMonth = today().slice(0, 7);
+  if (billMonth === shownDay.slice(0, 7)) billMonth = today().slice(0, 7);
+  if (week === weekStart(shownDay)) week = weekStart(today());
+  shownDay = today();
+  render();
+}
+setInterval(() => { newDay(); checkReminders(); if (state.view === 'home') renderFlight(); if (state.view === 'schedule' && !dlg.open) keepFocus(renderSchedule); }, 15000);
+setInterval(() => { if (state.view === 'home' && !document.hidden) tickCountdown(); }, 1000);
+addEventListener('resize', () => { if (state.view === 'home') renderFlight(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { newDay(); tick(); checkReminders(); tickCountdown(); } });
+
+/* Start */
+store_local();
+render();
+checkReminders();
+startSync();
+
+/* If a new version of this page loads while you're typing a task, put the text back. */
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot && hot.ready) {
+  hot.snapshot(() => ({ task: $('#task-form').elements.text.value }));
+  hot.ready((d) => { if (d && d.task) $('#task-form').elements.text.value = d.task; });
+}
+if (state.timer.endsAt) { if (Date.now() >= state.timer.endsAt) finishTimer(false); else runTicker(); }
+</script>
+</body>
+</html>
