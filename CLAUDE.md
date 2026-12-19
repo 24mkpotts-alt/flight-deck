@@ -1,6 +1,6 @@
 # Flight deck
 
-A personal dashboard for one student: school, work schedule, focus timer and money. Everything is one self-contained file, `index.html`, with no build step. Edit it directly.
+A personal dashboard for one student: school, work schedule, focus timer and money. The whole planner is one self-contained file, `index.html`, with no build step. Edit it directly. The only companions are the phone app files (see Phone app), and the page works without them.
 
 This project started in a claude.ai chat. This file carries over what was decided there.
 
@@ -21,27 +21,43 @@ Opened anywhere other than claude.ai, `window.claude` is absent. There the page 
 4. A free-hosting URL. That became this GitHub Pages site.
 5. Animations with an "almost Marvel/JARVIS" heads-up-display feel. Use generic HUD motifs (rings, scan lines, corner brackets, glow) and never Marvel names, logos or recognizable designs such as an arc reactor.
 6. A paycheck calculator with taxes, tab-switch animations, and a cumulative GPA entered as current GPA plus credit hours rather than every past class.
+7. An End semester button that rolls graded classes into the cumulative GPA, what-if grades, and an app for their phone.
 
 The user's computer runs Windows, and their time zone is America/Indianapolis. They are in a university rocketry club, so engineering vocabulary is fine.
 
 ## Tabs (`VIEWS`)
 
 - `home`, labeled Overview: a typed summary, a T-minus countdown to the next deadline, an SVG "flight path" of the next 8 days, a month calendar, a list of what's coming up, and today's tasks.
-- `school`: assignments (with a Canvas `.ics` import), a semester GPA dial, and a cumulative GPA.
+- `school`: assignments (with a Canvas `.ics` import), a semester GPA dial with what-if grades, a cumulative GPA, and past semesters.
 - `schedule`: weekly strips of work shifts and study time ("blocks"), reminder settings, and an `.ics` export for phone calendars.
 - `focus`: the task list and the Pomodoro dial.
 - `bills`, labeled **Money**: the bill tracker and the paycheck calculator. The internal key stays `bills` so old saved data still loads.
-- `settings`: account and sync, theme and motion, privacy, a pointer to reminders, backup, and erasing the device. On a laptop it's in the side menu. On a phone it's the icon at the top right, because a sixth button doesn't fit the bottom bar at 320 pixels.
+- `settings`: account and sync, theme and motion, privacy, a pointer to reminders, the phone app, backup, and erasing the device. On a laptop it's in the side menu. On a phone it's the icon at the top right, because a sixth button doesn't fit the bottom bar at 320 pixels.
 
 ## Data
 
 - Saved under the `localStorage` key `my-planner-v1`. Never rename this key or any item ids, because saved data and synced documents depend on them.
 - `clean(raw)` is the only way data enters `state`, whether from old saves, imports or sync. When adding a field, give it a default and a validation there, and older data must still load.
 - Fields that belong to the device or the sign-in are listed in `DEVICE`. They stay out of sync and backups, and `keepDevice()` carries them across an import. Add any new per-device setting there.
-- The lists are `assignments`, `courses`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs) and `pay` (the paycheck inputs).
+- The lists are `assignments`, `courses`, `semesters`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs) and `pay` (the paycheck inputs).
 - Dates are local `YYYY-MM-DD` strings, never `toISOString()`.
 - A monthly bill is one record with per-month `paid` and `amounts`. A weekly block is one record with `skip` dates and an `until` date.
 - Sync stores one document per list item, `<list>.<id>`, plus one `settings` document, in a collection private to the user: `data/users/<id>` on claude.ai, `users/<uid>/planner` in Firestore. `state.base` holds a hash of what was last in step, so `merge()` can tell local edits, remote edits and deletions apart. If you add a new single value, add it to both `localDocs()` and the `settings` branch of `take()`.
+
+## Semesters and what-if grades
+
+- "End semester" (`semesterForm()`) moves classes that have credits and a grade, or a Pass, into a `semesters` record and rolls them into `prior`. Classes without a grade stay on the list. What-if grades are never used here.
+- `prior.gpa` is kept to six decimals after a semester ends, and shown to two. Rounding it sooner makes the displayed GPA drift.
+- Each record holds `prior` from `before` and `after`. Only the latest semester can be reopened, and only while `prior` still equals its `after`. Deleting a record doesn't change the cumulative GPA.
+- A what-if grade is `whatIf` on the class. It stays `undefined` when unset, so it isn't in the synced document or its hash. `whatIfOn` is in memory only. Overview always shows real grades.
+
+## Phone app
+
+- `app.webmanifest`, `sw.js` and the `icon-*.png` files make the GitHub Pages site installable. `setUpApp()` adds them with JavaScript, and only over http(s) outside claude.ai, so the claude.ai copy and a plain file never ask for them.
+- `sw.js` loads the page from the network first and falls back to its saved copy when offline, on a server error, or after 4 seconds. Pushing a new `index.html` therefore needs no change there.
+- The pinned addresses are listed in `sw.js` too. When a font, Tailwind or `FIREBASE_SDK` version changes in `index.html`, change it there and raise the number in `CACHE`. Do the same when an icon changes.
+- `sw.js` must never handle Firestore or sign-in requests, and only deletes caches starting with `flight-deck-`, because other sites on the same github.io address share that storage.
+- On an iPhone the home screen app has its own storage, separate from Safari, so the user signs in again inside it. Google sign-in there uses a popup and hasn't been tested on a real phone. If it fails, Firebase's redirect sign-in needs the sign-in helper on the same domain as the page.
 
 ## Firebase sync
 
@@ -89,4 +105,4 @@ There is no test suite in the repository. Features were checked with Playwright 
 
 ## Deploying
 
-Commit `index.html` and push to `main`. GitHub Pages serves the repository root, and `.nojekyll` is present. A `CNAME` file was added once and then removed, so the site uses the default github.io address.
+Commit and push to `main`. GitHub Pages serves the repository root, and `.nojekyll` is present. A `CNAME` file was added once and then removed, so the site uses the default github.io address.

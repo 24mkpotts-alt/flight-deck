@@ -395,13 +395,20 @@
           </div>
           <div id="school-list" class="mt-3"></div>
         </div>
-        <div class="du">
-          <h2 class="title">GPA</h2>
-          <p class="text-sm text-muted">This semester</p>
+        <div class="du" id="gpa-card">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="title">GPA</h2>
+            <button id="what-if" class="quiet" data-act="what-if" aria-pressed="false">Try what-if grades</button>
+          </div>
+          <p id="gpa-mode" class="text-sm text-muted"></p>
           <div id="gpa-gauge"></div>
           <p id="gpa-note" class="text-center text-sm text-muted" aria-live="polite"></p>
           <div id="gpa-rows" class="mt-4"></div>
-          <button class="btn-line mt-4" data-act="add-course"><svg class="ico size-5"><use href="#i-plus"/></svg>Add class</button>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button id="add-course" class="btn-line" data-act="add-course"><svg class="ico size-5"><use href="#i-plus"/></svg>Add class</button>
+            <button id="end-semester" class="btn-solid" data-act="end-semester">End semester</button>
+            <button id="clear-what-if" class="btn-line" data-act="clear-what-if">Clear what-if grades</button>
+          </div>
           <p class="mt-4 text-sm text-muted">Uses the standard 4.0 scale, where A+ and A both count as 4.0. Pass/fail and ungraded classes don’t affect the result.</p>
           <div class="mt-6 border-t border-line pt-5">
             <h3 class="title">Cumulative GPA</h3>
@@ -419,6 +426,7 @@
               <p id="cum-note" class="mt-2 text-sm text-muted" aria-live="polite"></p>
             </div>
             <p class="mt-3 text-sm text-muted">Use the GPA hours on your transcript. Pass/fail and transfer credits usually don’t count toward them.</p>
+            <div id="semesters"></div>
           </div>
         </div>
       </div>
@@ -594,6 +602,11 @@
           <p id="set-reminders" class="mt-1 text-muted"></p>
           <button class="btn-line mt-4" data-go="schedule">Change on Schedule</button>
         </div>
+        <div class="du" id="set-app">
+          <h2 class="title">Phone app</h2>
+          <p id="set-app-text" class="mt-1 text-muted"></p>
+          <button id="set-app-btn" class="btn-solid mt-4" data-act="install-app">Install app</button>
+        </div>
         <div class="du">
           <h2 class="title">Backup</h2>
           <p class="mt-1 text-muted">A backup is a file with everything in your planner. Anyone who has the file can read it.</p>
@@ -673,6 +686,7 @@ function clean(raw) {
   const rem = raw.remind && typeof raw.remind === 'object' ? raw.remind : { days: 1 };
   const amount = (v, max) => { const s = text(v, 14); return s === '' || (Number.isFinite(+s) && +s >= 0 && +s <= max) ? s : ''; };
   const pr = raw.prior && typeof raw.prior === 'object' ? raw.prior : {}, py = raw.pay && typeof raw.pay === 'object' ? raw.pay : {};
+  const gpaPair = (v) => ({ gpa: amount(v && v.gpa, 4.33), credits: amount(v && v.credits, 999) });
   const seen = new Set();
   const id = (v) => { let i = typeof v === 'string' && /^[\w-]{1,40}$/.test(v) && !seen.has(v) ? v : uid(); seen.add(i); return i; };
   const t = raw.timer && typeof raw.timer === 'object' ? raw.timer : {};
@@ -699,7 +713,12 @@ function clean(raw) {
       freq: ['weekly', 'biweekly', 'semimonthly', 'monthly'].includes(py.freq) ? py.freq : 'biweekly', status: ['single', 'mfj', 'hoh'].includes(py.status) ? py.status : 'single',
       st: ['IN', 'OH', 'none', 'other'].includes(py.st) ? py.st : 'IN', stRate: amount(py.stRate, 20), local: amount(py.local, 10), pretax: amount(py.pretax, 1e6) },
     courses: list(raw.courses)
-      .map((c) => ({ id: id(c.id), name: text(c.name, 80), credits: text(c.credits, 6), grade: c.grade in GRADES || c.grade === 'P' ? c.grade : '' })),
+      .map((c) => ({ id: id(c.id), name: text(c.name, 80), credits: text(c.credits, 6), grade: c.grade in GRADES || c.grade === 'P' ? c.grade : '',
+        whatIf: Object.hasOwn(GRADES, c.whatIf) || c.whatIf === 'P' ? c.whatIf : undefined })), /* left out when unset, so older synced copies still match */
+    semesters: list(raw.semesters).filter((x) => text(x.name) && isDate(x.ended))
+      .map((x) => ({ id: id(x.id), name: text(x.name, 80), ended: x.ended, gpa: Number.isFinite(x.gpa) && x.gpa >= 0 && x.gpa <= 4.33 ? x.gpa : null, credits: Number.isFinite(x.credits) && x.credits >= 0 ? x.credits : 0,
+        courses: list(x.courses).map((c) => ({ name: text(c.name, 80), credits: text(c.credits, 6), grade: Object.hasOwn(GRADES, c.grade) || c.grade === 'P' ? c.grade : '' })),
+        before: gpaPair(x.before), after: gpaPair(x.after) })),
     tasks: list(raw.tasks).filter((k) => text(k.text))
       .map((k) => ({ id: id(k.id), text: text(k.text), priority: k.priority in PRIORITY ? k.priority : 'medium', daily: k.daily === true, doneOn: isDate(k.doneOn) ? k.doneOn : null })),
     bills: list(raw.bills).filter((b) => text(b.name) && isDate(b.due))
@@ -754,7 +773,7 @@ const commit = () => { save(); render(); };
    state.base remembers what was last in step, so a change here, a
    change on another device and a deletion can be told apart.
    ============================================================ */
-const LISTS = ['assignments', 'courses', 'tasks', 'bills', 'blocks'];
+const LISTS = ['assignments', 'courses', 'semesters', 'tasks', 'bills', 'blocks'];
 const published = !!(window.claude && window.claude.use);
 /* The web config from Firebase: Project settings, Your apps. It isn't a secret; firestore.rules is
    what keeps your data private. While this is null, the page has no sign-in and doesn't sync. */
@@ -1458,12 +1477,14 @@ function taskRow(k, where) {
   </li>`;
 }
 
-function gpa() {
+/* With `guess`, a class's what-if grade stands in for its real one. */
+let whatIfOn = false;
+function gpa(guess) {
   let points = 0, credits = 0, waiting = 0;
   for (const c of state.courses) {
-    const cr = parseFloat(c.credits);
-    if (!(cr > 0) || !(c.grade in GRADES)) { if (c.grade !== 'P') waiting++; continue; }
-    points += GRADES[c.grade] * cr; credits += cr;
+    const cr = parseFloat(c.credits), grade = (guess && c.whatIf) || c.grade;
+    if (!(cr > 0) || !(grade in GRADES)) { if (grade !== 'P') waiting++; continue; }
+    points += GRADES[grade] * cr; credits += cr;
   }
   return { value: credits ? points / credits : null, credits, waiting };
 }
@@ -1483,9 +1504,38 @@ function renderSettings() {
   document.querySelectorAll('[data-act="set-theme"]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.theme === 'light') === (state.theme === 'light')));
   const { days, time } = state.remind;
   $('#set-reminders').textContent = days === null ? 'No reminders for assignments and bills.' : `Assignments and bills: ${days ? `${plural(days, 'day')} before` : 'the same day'}, at ${clockTime(time)}.`;
+  renderAppCard();
   $('#set-erase').hidden = published;
   $('#set-erase-text').textContent = person ? 'Signs you out and removes your planner from this browser. Your account keeps it.' : 'Removes your planner from this browser. There’s no other copy unless you’ve exported a backup.';
   $('#set-erase-btn').textContent = person ? 'Sign out and erase' : 'Erase this device';
+}
+
+/* ============================================================
+   Phone app. At its own web address the page can be installed and
+   opens without internet: app.webmanifest describes it, and sw.js
+   keeps a copy. Neither is used on claude.ai or from a plain file.
+   ============================================================ */
+const installable = !published && /^https?:$/.test(location.protocol) && isSecureContext;
+let installPrompt = null;
+function setUpApp() {
+  if (!installable) return;
+  for (const [rel, href] of [['manifest', 'app.webmanifest'], ['icon', 'icon-192.png'], ['apple-touch-icon', 'icon-180.png']]) {
+    const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.append(l);
+  }
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; renderAppCard(); });
+  addEventListener('appinstalled', () => { installPrompt = null; renderAppCard(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+function renderAppCard() {
+  const inApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  $('#set-app').hidden = !installable;
+  $('#set-app-btn').hidden = inApp || !installPrompt;
+  $('#set-app-text').textContent = inApp ? 'You’re using the app. It opens without internet and updates itself when you’re online.'
+    : installPrompt ? 'Put Flight deck on your home screen. It opens full screen and works without internet.'
+    : apple ? 'In Safari, tap Share, then Add to Home Screen. The app keeps its own copy of your planner, so sign in once after you open it.'
+    : /Android/.test(navigator.userAgent) ? 'In Chrome, open the menu and choose Add to home screen, then Install.'
+    : 'Open this page on your phone, then go to Settings, Phone app to put it on your home screen.';
 }
 
 /* Keep keyboard focus on the same control after a list is redrawn. */
@@ -1621,24 +1671,32 @@ function renderSchool() {
     (done.length ? `<details id="done-box" class="mt-6" ${wasOpen ? 'open' : ''}><summary class="min-h-11 py-2 text-sm font-bold text-muted">Done, ${done.length}</summary><ul>${done.map((a) => assignmentRow(a, 's')).join('')}</ul>
       <button class="mt-3 min-h-11 text-sm font-bold text-muted underline underline-offset-4 hover:text-ink" data-act="clear-done">Delete finished assignments</button></details>` : '');
 
-  const grade = (g) => ['', ...Object.keys(GRADES), 'P'].map((v) => `<option value="${v}" ${v === g ? 'selected' : ''}>${v === '' ? 'Grade' : v === 'P' ? 'Pass' : v}</option>`).join('');
+  const grade = (g, none = 'Grade') => ['', ...Object.keys(GRADES), 'P'].map((v) => `<option value="${v}" ${v === g ? 'selected' : ''}>${v === '' ? none : v === 'P' ? 'Pass' : v}</option>`).join('');
   $('#gpa-rows').innerHTML = state.courses.map((c, i) => `
     <div class="grid grid-cols-[1fr_1fr_2.75rem] gap-2 border-b border-line py-3 sm:grid-cols-[minmax(0,1fr)_5.5rem_6rem_2.75rem]">
-      <input id="c-name-${c.id}" class="field col-span-3 sm:col-span-1" data-course="${c.id}" data-k="name" value="${esc(c.name)}" maxlength="80" placeholder="Class name" aria-label="Class ${i + 1} name" autocomplete="off">
-      <input id="c-cred-${c.id}" class="field" data-course="${c.id}" data-k="credits" value="${esc(c.credits)}" type="number" min="0" max="30" step="0.5" inputmode="decimal" placeholder="Credits" aria-label="Class ${i + 1} credit hours">
-      <select id="c-grade-${c.id}" class="field" data-course="${c.id}" data-k="grade" aria-label="Class ${i + 1} grade">${grade(c.grade)}</select>
-      <button class="icon-btn" data-act="delete-course" data-id="${c.id}" aria-label="Remove ${esc(c.name || 'class ' + (i + 1))}">${icon('x')}</button>
+      <input id="c-name-${c.id}" class="field col-span-3 sm:col-span-1" data-course="${c.id}" data-k="name" ${whatIfOn ? 'disabled' : ''} value="${esc(c.name)}" maxlength="80" placeholder="Class name" aria-label="Class ${i + 1} name" autocomplete="off">
+      <input id="c-cred-${c.id}" class="field" data-course="${c.id}" data-k="credits" ${whatIfOn ? 'disabled' : ''} value="${esc(c.credits)}" type="number" min="0" max="30" step="0.5" inputmode="decimal" placeholder="Credits" aria-label="Class ${i + 1} credit hours">
+      <select id="c-grade-${c.id}" class="field ${whatIfOn ? 'col-span-2' : ''}" data-course="${c.id}" data-k="${whatIfOn ? 'whatIf' : 'grade'}" aria-label="Class ${i + 1} ${whatIfOn ? 'what-if ' : ''}grade">${whatIfOn ? grade(c.whatIf || '', c.grade ? `Real: ${c.grade === 'P' ? 'Pass' : c.grade}` : 'No grade') : grade(c.grade)}</select>
+      ${whatIfOn ? '' : `<button class="icon-btn" data-act="delete-course" data-id="${c.id}" aria-label="Remove ${esc(c.name || 'class ' + (i + 1))}">${icon('x')}</button>`}
     </div>`).join('');
   renderGpa();
+  renderSemesters();
 }
 
 function renderGpa() { renderGpaDial(); renderCumulative(); }
 function renderGpaDial() {
-  const g = gpa();
+  const g = gpa(whatIfOn), real = gpa();
   const shown = g.value === null ? '–' : g.value.toFixed(2);
+  $('#gpa-card').style.setProperty('--c', whatIfOn ? 'var(--shift)' : 'var(--school)');
+  $('#gpa-mode').textContent = whatIfOn ? 'Pick grades to see where you’d land. Your real grades don’t change.' : 'This semester';
+  $('#what-if').setAttribute('aria-pressed', whatIfOn); $('#what-if').textContent = whatIfOn ? 'Back to real grades' : 'Try what-if grades';
+  $('#what-if').hidden = !whatIfOn && !state.courses.length;
+  $('#add-course').hidden = whatIfOn; $('#end-semester').hidden = whatIfOn || !finished().length;
+  $('#clear-what-if').hidden = !whatIfOn || !state.courses.some((c) => c.whatIf);
   drawGauge($('#gpa-gauge'), { value: g.value, count: g.value, max: 4, step: 1, text: shown, label: `Semester GPA: ${g.value === null ? 'none yet' : shown}` });
   $('#gpa-note').textContent = g.value === null
     ? (state.courses.length ? 'Fill in credit hours and a grade to see your GPA.' : 'Add a class with its credit hours and grade to see your GPA.')
+    : whatIfOn ? (real.value === null ? 'You don’t have any real grades yet.' : `Your real GPA is ${real.value.toFixed(2)}.`)
     : `Based on ${+g.credits.toFixed(2)} graded ${g.credits === 1 ? 'credit' : 'credits'}.${g.waiting ? ` ${plural(g.waiting, 'class', 'classes')} still missing a grade or credits.` : ''}`;
 }
 
@@ -1886,10 +1944,10 @@ async function importBackup(file) {
   const fail = (msg) => { const e = $('#import-error'); if (e) { e.textContent = msg; e.hidden = false; } };
   let raw;
   try { raw = JSON.parse(await file.text()); } catch (e) { return fail('That file can’t be read. Choose the .json file you exported from here.'); }
-  if (!raw || !['assignments', 'courses', 'tasks', 'bills', 'blocks'].some((k) => Array.isArray(raw[k]))) return fail('That file isn’t a backup. Choose the .json file you exported from here.');
+  if (!raw || !LISTS.some((k) => Array.isArray(raw[k]))) return fail('That file isn’t a backup. Choose the .json file you exported from here.');
   const next = clean(raw);
   keepDevice(next, state); next.theme = next.theme || state.theme;
-  const found = [plural(next.assignments.length, 'assignment'), plural(next.courses.length, 'class', 'classes'), plural(next.tasks.length, 'task'), plural(next.bills.length, 'bill'), plural(next.blocks.length, 'scheduled block')].join(', ');
+  const found = [plural(next.assignments.length, 'assignment'), plural(next.courses.length, 'class', 'classes'), plural(next.semesters.length, 'past semester'), plural(next.tasks.length, 'task'), plural(next.bills.length, 'bill'), plural(next.blocks.length, 'scheduled block')].join(', ');
   openDialogAgain('Replace everything?', `<p>This backup has ${found}. Importing it replaces everything here now.</p>
     <div class="mt-5 flex gap-3"><button class="btn-line flex-1" data-act="close">Cancel</button><button class="btn-solid flex-1" data-act="confirm-import">Replace</button></div>`);
   dlg.onConfirm = () => {
@@ -1927,6 +1985,7 @@ const ACT = {
   'not-me': () => { dlg.close(); window.firebase.auth().signOut().catch(() => {}); },
   'sign-out': signOut,
   erase: eraseForm,
+  'install-app': async () => { const p = installPrompt; if (!p) return; installPrompt = null; p.prompt(); await p.userChoice.catch(() => {}); renderAppCard(); },
   'erase-now': eraseDevice,
   'set-theme': (el) => { state.theme = el.dataset.theme; commit(); },
   close: () => dlg.close(),
@@ -1972,6 +2031,11 @@ const ACT = {
   'pay-mode': (el) => { state.pay.mode = el.dataset.mode; save(); renderPay(); },
   'pay-fill': fillFromSchedule,
   'add-course': () => { const c = { id: uid(), name: '', credits: '3', grade: '' }; state.courses.push(c); commit(); $('#c-name-' + c.id).focus(); },
+  'what-if': () => { whatIfOn = !whatIfOn; renderSchool(); },
+  'clear-what-if': () => { for (const c of state.courses) c.whatIf = undefined; commit(); },
+  'end-semester': semesterForm,
+  'reopen-semester': (el) => reopenSemester(find('semesters', el.dataset.id)),
+  'delete-semester': (el) => { const x = find('semesters', el.dataset.id); removeItem('semesters', x.id, `the ${x.name} record`); },
   'delete-course': (el) => { const c = find('courses', el.dataset.id); removeItem('courses', c.id, c.name || 'the class'); },
 
   'edit-task': (el) => taskForm(find('tasks', el.dataset.id)),
@@ -2027,7 +2091,8 @@ $('#task-form').addEventListener('submit', (e) => {
 $('#gpa-rows').addEventListener('input', (e) => {
   const c = find('courses', e.target.dataset.course);
   if (!c) return;
-  c[e.target.dataset.k] = e.target.value;
+  const k = e.target.dataset.k;
+  c[k] = k === 'whatIf' ? e.target.value || undefined : e.target.value;
   save(); renderGpa(); renderHome();
 });
 
@@ -2309,17 +2374,71 @@ function renderPay() {
   $('#pay-bills').textContent = owed ? `This month’s unpaid bills, ${money(owed)}, are about ${Math.round((owed / month) * 100)}% of a month’s take-home pay.` : '';
 }
 
+/* Classes ready to close out: graded with credits, or passed. Anything else stays for later. */
+const finished = () => state.courses.filter((c) => c.grade === 'P' || (parseFloat(c.credits) > 0 && Object.hasOwn(GRADES, c.grade)));
+function semesterName(day = today()) {
+  const y = +day.slice(0, 4), m = +day.slice(5, 7);
+  return m === 1 ? `Fall ${y - 1}` : m <= 5 ? `Spring ${y}` : m <= 8 ? `Summer ${y}` : `Fall ${y}`;
+}
+function semesterForm() {
+  const done = finished(), left = state.courses.length - done.length, g = gpa(), c = cumulative();
+  if (!done.length) return;
+  const started = parseFloat(state.prior.gpa) > 0 || parseFloat(state.prior.credits) > 0;
+  if (started && !c) {
+    openDialog('Finish your cumulative GPA first', `<p>Fill in both “GPA before this semester” and “GPA credit hours so far”, so this semester can be added to them.</p><button class="btn-solid mt-5 w-full" data-act="close">OK</button>`);
+    return;
+  }
+  const before = { ...state.prior };
+  /* Kept to six places: rounding here and again on screen could show the wrong second decimal. */
+  const after = c ? { gpa: String(+c.value.toFixed(6)), credits: String(+c.credits.toFixed(2)) } : g.value === null ? { ...before } : { gpa: String(+g.value.toFixed(6)), credits: String(+g.credits.toFixed(2)) };
+  if (!(+after.credits <= 999)) after.credits = '999';
+  openDialog('End semester', `<form class="space-y-4">
+    ${field('Semester', `<input class="field" name="name" required maxlength="80" autocomplete="off" value="${esc(semesterName())}">`)}
+    <ul class="text-sm">${done.map((x) => `<li class="flex justify-between gap-3 border-b border-line py-2"><span class="min-w-0 [overflow-wrap:anywhere]">${esc(x.name || 'Unnamed class')}</span><b class="shrink-0">${x.grade === 'P' ? 'Pass' : esc(x.grade)}</b></li>`).join('')}</ul>
+    <p>${g.value === null ? 'Pass/fail classes don’t change your GPA.' : `Semester GPA <b>${g.value.toFixed(2)}</b>. Your cumulative GPA ${c ? `goes from ${c.before.toFixed(2)} to` : 'starts at'} <b>${(+after.gpa).toFixed(2)}</b>.`}</p>
+    ${!started && g.value !== null ? '<p class="text-sm text-bills">You haven’t entered a GPA from earlier semesters. If you have one, cancel and add it first.</p>' : ''}
+    ${left ? `<p class="text-sm text-muted">${plural(left, 'class', 'classes')} without a grade or credits ${left === 1 ? 'stays' : 'stay'} on your list.</p>` : ''}
+    <p class="text-sm text-muted">These classes move to Past semesters, and your list is ready for new ones.</p>
+    ${actions('End semester')}</form>`, (f) => {
+    const rec = { id: uid(), name: f.name.trim() || semesterName(), ended: today(), gpa: g.value === null ? null : +g.value.toFixed(6), credits: g.credits,
+      courses: done.map(({ name, credits, grade }) => ({ name: name.trim(), credits: credits.trim(), grade })), before, after };
+    const ids = new Set(done.map((x) => x.id)), was = state.courses;
+    state.courses = was.filter((x) => !ids.has(x.id));
+    state.semesters.push(rec); state.prior = { ...after }; whatIfOn = false;
+    toast(`${rec.name} is closed out.`, { label: 'Undo', run: () => {
+      state.semesters = state.semesters.filter((x) => x.id !== rec.id); state.prior = { ...before }; state.courses = [...done, ...state.courses]; commit();
+    } }, 15000);
+  });
+}
+const pastSemesters = () => [...state.semesters].sort((a, b) => b.ended.localeCompare(a.ended) || (a.id < b.id ? 1 : -1));
+/* Only the latest one can be reopened, and only if the cumulative GPA is still what it left behind. */
+const canReopen = (x) => pastSemesters()[0] === x && x.after.gpa === state.prior.gpa && x.after.credits === state.prior.credits;
+function reopenSemester(x) {
+  if (!x || !canReopen(x)) return;
+  const back = x.courses.map((c) => ({ id: uid(), ...c })), ids = new Set(back.map((c) => c.id));
+  state.semesters = state.semesters.filter((y) => y.id !== x.id); state.prior = { ...x.before }; state.courses = [...back, ...state.courses];
+  commit();
+  toast(`Reopened ${x.name}.`, { label: 'Undo', run: () => { state.courses = state.courses.filter((c) => !ids.has(c.id)); state.semesters.push(x); state.prior = { ...x.after }; commit(); } });
+}
+function renderSemesters() {
+  const box = $('#semesters'), open = new Set([...box.querySelectorAll('details[open]')].map((d) => d.dataset.sem)), past = pastSemesters();
+  box.innerHTML = past.length ? `<h3 class="title mt-5 border-t border-line pt-4">Past semesters</h3>${past.map((x) => `<details data-sem="${x.id}" class="border-b border-line" ${open.has(x.id) ? 'open' : ''}>
+    <summary class="min-h-11 py-2.5 [overflow-wrap:anywhere]"><b>${esc(x.name)}</b> <span class="nums text-sm text-muted">${x.gpa === null ? 'Pass/fail only' : `${x.gpa.toFixed(2)} on ${+x.credits.toFixed(1)} credits`}</span></summary>
+    <ul class="pb-2 text-sm">${x.courses.map((c) => `<li class="flex justify-between gap-3 py-1.5"><span class="min-w-0 [overflow-wrap:anywhere]">${esc(c.name || 'Unnamed class')}</span><span class="nums shrink-0 text-muted">${c.credits ? `${esc(c.credits)} cr, ` : ''}<b class="text-ink">${c.grade === 'P' ? 'Pass' : esc(c.grade)}</b></span></li>`).join('')}</ul>
+    ${canReopen(x) ? `<button class="quiet mb-2 mr-4" data-act="reopen-semester" data-id="${x.id}">Reopen to fix a grade</button>` : ''}<button class="quiet mb-2" data-act="delete-semester" data-id="${x.id}">Delete record</button></details>`).join('')}` : '';
+}
+
 /* GPA across every semester, from what's on your transcript plus this semester's grades. */
-function cumulative() {
-  const g = gpa(), before = parseFloat(state.prior.gpa), hours = parseFloat(state.prior.credits);
+function cumulative(guess) {
+  const g = gpa(guess), before = parseFloat(state.prior.gpa), hours = parseFloat(state.prior.credits);
   if (!(before >= 0 && before <= 4.33 && hours > 0)) return null;
   const now = g.value !== null;
   const credits = hours + (now ? g.credits : 0);
   return { value: (before * hours + (now ? g.value * g.credits : 0)) / credits, credits, before, now };
 }
 function renderCumulative() {
-  for (const el of document.querySelectorAll('#prior [data-k]')) if (document.activeElement !== el) el.value = state.prior[el.dataset.k];
-  const c = cumulative(), shown = c ? Math.min(4, c.value) : 0;
+  for (const el of document.querySelectorAll('#prior [data-k]')) if (document.activeElement !== el) { const v = state.prior[el.dataset.k]; el.value = v.length > 4 && el.dataset.k === 'gpa' ? (+v).toFixed(2) : v; }
+  const c = cumulative(whatIfOn), shown = c ? Math.min(4, c.value) : 0;
   countUp($('#cum-value'), c ? c.value : 0, (v) => (c ? v.toFixed(2) : '–'), 900);
   $('#cum-fill').style.width = (shown / 4) * 100 + '%';
   $('#cum-was').style.left = c ? (Math.min(4, c.before) / 4) * 100 + '%' : '0';
@@ -2352,6 +2471,7 @@ function goTo(view) {
 }
 
 /* Start */
+setUpApp();
 store_local();
 render();
 if (!wallUp) boot();
