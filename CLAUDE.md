@@ -1,0 +1,77 @@
+# Flight deck
+
+A personal dashboard for one student: school, work schedule, focus timer and money. Everything is one self-contained file, `index.html`, with no build step. Edit it directly.
+
+This project started in a claude.ai chat. This file carries over what was decided there.
+
+## Where it runs
+
+There are two copies of the same `index.html`:
+
+1. **GitHub Pages** at https://24mkpotts-alt.github.io/flight-deck/ from this repository's `main` branch. Pushing to `main` updates it within a minute or two.
+2. **A private page on claude.ai** (an artifact). It runs the same file, but there the page also gets `window.claude.use(...)` services, which turn on cross-device sync and file saving. Claude Code cannot update that copy. Only a claude.ai chat can, so tell the user when a change is worth copying over there.
+
+Opened anywhere other than claude.ai, `window.claude` is absent, so the page saves only to `localStorage` in that browser. The code has to keep working in both modes.
+
+## What the user asked for, in order
+
+1. A personal dashboard: a calendar with colored dots for assignments and bills, an assignment tracker, a GPA calculator, a daily task list with priority tags, a Pomodoro timer (25 and 5 minutes) with Start, Pause and Reset and a gentle chime, and a monthly bill tracker with Paid toggles and the unpaid total. It should save to localStorage, export and import a JSON backup, work on a phone and a laptop, and have dark mode.
+2. An aerospace look, Canvas integration, study reminders and a place for a work schedule.
+3. A private link that syncs between phone and laptop. That became the claude.ai page.
+4. A free-hosting URL. That became this GitHub Pages site.
+5. Animations with an "almost Marvel/JARVIS" heads-up-display feel. Use generic HUD motifs (rings, scan lines, corner brackets, glow) and never Marvel names, logos or recognizable designs such as an arc reactor.
+6. A paycheck calculator with taxes, tab-switch animations, and a cumulative GPA entered as current GPA plus credit hours rather than every past class.
+
+The user's computer runs Windows, and their time zone is America/Indianapolis. They are in a university rocketry club, so engineering vocabulary is fine.
+
+## Tabs (`VIEWS`)
+
+- `home`, labeled Overview: a typed summary, a T-minus countdown to the next deadline, an SVG "flight path" of the next 8 days, a month calendar, a list of what's coming up, and today's tasks.
+- `school`: assignments (with a Canvas `.ics` import), a semester GPA dial, and a cumulative GPA.
+- `schedule`: weekly strips of work shifts and study time ("blocks"), reminder settings, and an `.ics` export for phone calendars.
+- `focus`: the task list and the Pomodoro dial.
+- `bills`, labeled **Money**: the bill tracker and the paycheck calculator. The internal key stays `bills` so old saved data still loads.
+
+## Data
+
+- Saved under the `localStorage` key `my-planner-v1`. Never rename this key or any item ids, because saved data and synced documents depend on them.
+- `clean(raw)` is the only way data enters `state`, whether from old saves, imports or sync. When adding a field, give it a default and a validation there, and older data must still load.
+- The lists are `assignments`, `courses`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs) and `pay` (the paycheck inputs).
+- Dates are local `YYYY-MM-DD` strings, never `toISOString()`.
+- A monthly bill is one record with per-month `paid` and `amounts`. A weekly block is one record with `skip` dates and an `until` date.
+- Sync (claude.ai only) stores one document per list item, `<list>.<id>`, plus one `settings` document in `data/users/<id>`, which is private to the viewer. `state.base` holds a hash of what was last in step, so `merge()` can tell local edits, remote edits and deletions apart. If you add a new single value, add it to both `localDocs()` and the `settings` branch of `take()`.
+
+## Paycheck math (`paycheck()`)
+
+- Federal income tax follows the IRS 2027 percentage method (Publication 15-T, Worksheet 1A). It assumes a Form W-4 from 2020 or later, with Step 2 unchecked and nothing in Steps 3 or 4. The yearly deduction is $12,900 for married filing jointly and $8,600 otherwise. The `FED` tables are copied from the 2027 Publication 15-T.
+- Social Security is 6.2% up to the 2027 wage base of $192,300. Medicare is 1.45%, plus 0.9% on pay over $200,000 a year.
+- Indiana is 2.90% for 2027, after a $1,000 personal exemption, and the county rate the user enters is applied to the same base. Ohio is 2.75% on yearly income over $26,050, which is an approximation of Ohio's withholding tables. For any other state, the user enters a flat rate.
+- **Update these figures every January.** They are near the top of the paycheck section.
+- These were checked against hand-worked cases. For example, $15 an hour for 30 hours every 2 weeks, single, in Indiana with a 1.77% county rate, nets $396.36.
+
+## Design system
+
+- Fonts: B612 for body text (a cockpit display typeface) and Oxanium Variable for headings and large numbers. Both load from jsDelivr, along with Tailwind v4 (`@tailwindcss/browser@4.3.5`). These are pinned, so keep them pinned.
+- Colors are CSS variables at the top. Dark is the default: a near-black panel with a cyan `--hud` color. Each section has its own color: home is white or ink, school is cyan, shifts are magenta, study and focus are green, and bills or money are amber. Light mode has the same structure without the glow.
+- Panels use `.du` (a display unit), with corner brackets drawn by `::before` and an animatable `--l` custom property.
+- Motion follows these rules. One start-up sequence (`boot()`) plays per browser session. Tab switches call `goTo()`: the old section gets `.leave`, a scan line sweeps across `main`, and then `enterSection()` adds `.enter` so the panels unfold. Dials use `drawGauge()`, which updates the needle in place rather than redrawing. Numbers use `countUp()`. Checking something off calls `burst()`.
+- Everything respects `prefers-reduced-motion`. `calm` skips the JavaScript animations, and a CSS rule removes the rest.
+- Copy is in sentence case with plain verbs and no ALL-CAPS labels. Errors say what happened and how to fix it.
+
+## Safety rules the code follows
+
+- Anything from saved data, Canvas files or sync is text. Escape it with `esc()` before it goes into HTML or SVG strings, and only link to `https://` URLs.
+- Don't store passwords or account numbers. The user was told the page holds nothing like that.
+
+## Testing
+
+There is no test suite in the repository. Features were checked with Playwright in headless Chromium, by opening `index.html` with a fixed clock (`page.clock.install`) and sample data in localStorage. If you add tests:
+
+- Use `reduced_motion='reduce'` for functional tests, so animations and count-ups don't get in the way.
+- Set `sessionStorage['my-planner-v1-booted'] = '1'` to skip the start-up sequence.
+- Check that `document.documentElement.scrollWidth` equals the viewport width at 320 and 390 pixels, so nothing scrolls sideways on a phone.
+- Look at screenshots in both themes.
+
+## Deploying
+
+Commit `index.html` and push to `main`. GitHub Pages serves the repository root, and `.nojekyll` is present. A `CNAME` file was added once and then removed, so the site uses the default github.io address.
