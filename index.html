@@ -145,6 +145,7 @@
   .map-btn:hover { background: var(--well); }
   .map-tag { position: absolute; left: 0; top: 0; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--line); background: var(--screen); color: var(--muted); font-size: 11px; line-height: 1.5; white-space: nowrap; }
   .map-tag.stop { border-color: var(--hud); color: var(--ink); font-size: 13px; font-weight: 700; z-index: 1; box-shadow: 0 0 12px -2px var(--glow); }
+  .map-tag.street { border-color: transparent; font-style: italic; }
   svg .digits { font-weight: 700; font-variant-numeric: tabular-nums; }
   /* ---------- Heads-up display ---------- */
   @property --l { syntax: "<length>"; inherits: false; initial-value: 14px; }
@@ -543,7 +544,12 @@
                 <button class="icon-btn" data-act="map-next" aria-label="Later class day"><svg class="ico size-5"><use href="#i-right"/></svg></button>
               </div>
             </div>
-            <label class="mt-1 block"><span class="mb-1 block text-sm text-muted">My garage</span><select id="map-garage" class="field"></select></label>
+            <div class="mt-1 flex gap-2" role="group" aria-label="Where your walks start and end">
+              <button class="pay-mode btn flex-1 !px-2" data-act="map-base" data-base="garage">From garage</button>
+              <button class="pay-mode btn flex-1 !px-2" data-act="map-base" data-base="home">From apartment</button>
+            </div>
+            <label id="map-garage-box" class="mt-3 block"><span class="mb-1 block text-sm text-muted">My garage</span><select id="map-garage" class="field"></select></label>
+            <div id="map-home" class="mt-3"></div>
             <div id="map-legs" class="mt-3"></div>
           </div>
           <div class="du">
@@ -787,7 +793,9 @@ function clean(raw) {
   const pr = raw.prior && typeof raw.prior === 'object' ? raw.prior : {}, py = raw.pay && typeof raw.pay === 'object' ? raw.pay : {};
   const go = raw.goal && typeof raw.goal === 'object' ? raw.goal : {}, goal = { gpa: amount(go.gpa, 4), credits: amount(go.credits, 999) };
   const spot = (v) => (typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : undefined), cm = raw.campus && typeof raw.campus === 'object' ? raw.campus : {};
-  const campus = { garage: spot(cm.garage), pace: ['slow', 'fast'].includes(cm.pace) ? cm.pace : undefined, noStairs: cm.noStairs === true || undefined };
+  /* `home` is the apartment, in whole meters east and north of the middle of campus. `from` is 'home' when walks start there. */
+  const apt = Array.isArray(cm.home) && cm.home.length === 2 && cm.home.every((v) => Number.isFinite(v) && Math.abs(v) < 5000) ? cm.home.map((v) => Math.round(v)) : undefined;
+  const campus = { garage: spot(cm.garage), pace: ['slow', 'fast'].includes(cm.pace) ? cm.pace : undefined, noStairs: cm.noStairs === true || undefined, home: apt, from: cm.from === 'home' ? 'home' : undefined };
   const details = (c) => ({ prof: text(c.prof, 80) || undefined, email: text(c.email, 120) || undefined, office: text(c.office, 160) || undefined, link: isLink(c.link) ? c.link : undefined, aka: text(c.aka, 80) || undefined, notes: text(c.notes, 2000) || undefined });
   const gpaPair = (v) => ({ gpa: amount(v && v.gpa, 4.33), credits: amount(v && v.credits, 999) });
   const seen = new Set();
@@ -814,7 +822,7 @@ function clean(raw) {
     remind: { days: [0, 1, 2, 3, 7].includes(rem.days) ? rem.days : null, time: isTime(rem.time) ? rem.time : '18:00' },
     prior: { gpa: amount(pr.gpa, 4.33), credits: amount(pr.credits, 999) },
     goal: goal.gpa || goal.credits ? goal : undefined,
-    campus: campus.garage || campus.pace || campus.noStairs ? campus : undefined, /* the campus map's settings */
+    campus: Object.values(campus).some(Boolean) ? campus : undefined, /* the campus map's settings */
     pay: { mode: py.mode === 'salary' ? 'salary' : 'hourly', rate: amount(py.rate, 10000), hours: amount(py.hours, 400), ot: amount(py.ot, 400), salary: amount(py.salary, 1e8),
       freq: ['weekly', 'biweekly', 'semimonthly', 'monthly'].includes(py.freq) ? py.freq : 'biweekly', status: ['single', 'mfj', 'hoh'].includes(py.status) ? py.status : 'single',
       st: ['IN', 'OH', 'none', 'other'].includes(py.st) ? py.st : 'IN', stRate: amount(py.stRate, 20), local: amount(py.local, 10), pretax: amount(py.pretax, 1e6), start: isDate(py.start) ? py.start : undefined },
@@ -1942,8 +1950,8 @@ function renderAppCard() {
    one, or else it's worked out from the room.
    ============================================================ */
 const hasMap = !published;
-const CAMPUS_FILES = ['campus-data.js?v=2', 'campus.js?v=2'];
-let campusLoad = null, mapScene, mapTheme = null, mapDay = null, mapPick = null, mapShown = ''; /* mapPick: { leg } or { from, to } */
+const CAMPUS_FILES = ['campus-data.js?v=3', 'campus.js?v=3'];
+let campusLoad = null, mapScene, mapTheme = null, mapDay = null, mapPick = null, mapShown = '', mapPlacing = false; /* mapPick: { leg } or { from, to }. mapPlacing: the next tap sets the apartment */
 function loadCampus() {
   if (!campusLoad) campusLoad = (async () => {
     for (const src of CAMPUS_FILES) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.append(s); });
@@ -1953,6 +1961,9 @@ function loadCampus() {
 const placeOf = (b) => (b.place === 'off' ? null : window.Campus.byId[b.place] ? b.place : window.Campus.guess(b.room));
 const placeName = (id) => window.Campus.byId[id].name;
 const garage = () => (state.campus && window.Campus.byId[state.campus.garage] ? state.campus.garage : null);
+/* Where the day's walks start and end. */
+const fromHome = () => state.campus?.from === 'home';
+const base = () => (fromHome() ? (window.Campus.byId.home ? 'home' : null) : garage());
 const walk = (a, b) => window.Campus.route(a, b, { pace: state.campus?.pace, noStairs: state.campus?.noStairs });
 const walkMins = (r) => (r.secs < 20 ? 0 : Math.ceil(r.secs / 60));
 const walkText = (r) => (walkMins(r) ? `${walkMins(r)} min` : 'Next door');
@@ -1964,20 +1975,37 @@ const classesOn = (day) => blocksOn(day, state.blocks.filter((b) => b.kind === '
 function classDay(from, dir) { for (let i = 0, d = from; i < 130; i++, d = addDays(d, dir)) if (classesOn(d).length) return d; return null; }
 function setCampus(change) {
   const c = { ...state.campus, ...change };
-  state.campus = c.garage || c.pace || c.noStairs ? { garage: c.garage || undefined, pace: c.pace || undefined, noStairs: c.noStairs || undefined } : undefined;
+  const next = { garage: c.garage || undefined, pace: c.pace || undefined, noStairs: c.noStairs || undefined, home: c.home || undefined, from: c.from || undefined };
+  state.campus = Object.values(next).some(Boolean) ? next : undefined;
   commit();
 }
 
-/* The day's walks: garage to the first class, class to class, and back to the garage. */
+/* The apartment is a spot on the map, not an address. It's saved with the planner and never sent to a map service. */
+function setHome(x, y) {
+  const at = [Math.round(x), Math.round(y)];
+  if (!window.Campus.setHome(at)) { window.Campus.setHome(state.campus?.home); return toast('There’s no street near that spot. Pick one closer to a street.'); }
+  mapPlacing = false; mapPick = null; setCampus({ home: at, from: 'home' }); return true;
+}
+function homeFromHere() {
+  const fail = (text) => toast(text, null, 10000);
+  toast('Finding where you are…', null, 30000);
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    const [x, y] = window.Campus.spot(coords.latitude, coords.longitude), off = coords.accuracy * 3.281;
+    if (!window.Campus.onMap(x, y)) return fail(`You’re off this map, which reaches about 0.7 miles from the middle of campus.${mapScene ? ' If your apartment is closer than that, tap it on the map.' : ''}`);
+    if (setHome(x, y)) fail(off > 150 ? `Your apartment is set, but your location could be off by ${Math.round(off / 50) * 50} feet. Check the map, and move it if it’s wrong.` : 'Your apartment is set to where you are now.');
+  }, (e) => fail(e.code === 1 ? 'Your browser didn’t share your location. Allow it in the browser’s settings for this site, or tap your apartment on the map.' : 'Your location couldn’t be found. Try again, or tap your apartment on the map.'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+}
+
+/* The day's walks: from the garage or apartment to the first class, class to class, and back again. */
 function dayWalks(day) {
-  const list = classesOn(day).map((o) => ({ o, id: placeOf(o.b) })), g = garage();
+  const list = classesOn(day).map((o) => ({ o, id: placeOf(o.b) })), g = base();
   if (!list.length) return [];
   const stops = [...(g ? [{ id: g }] : []), ...list, ...(g ? [{ id: g }] : [])];
   return stops.slice(1).map((b, i) => { const a = stops[i]; return { from: a, to: b, r: a.id && b.id ? walk(a.id, b.id) : null }; });
 }
 function legText({ from, to, r }) {
   const missing = !from.id ? from : !to.id ? to : null, m = r ? walkMins(r) : 0;
-  if (missing) return { title: `${from.o ? esc(from.o.b.title) : 'Garage'} to ${to.o ? esc(to.o.b.title) : 'garage'}`, note: `Choose a building for ${esc(missing.o.b.title)} below to time this walk.` };
+  if (missing) return { title: `${from.o ? esc(from.o.b.title) : esc(placeName(from.id))} to ${to.o ? esc(to.o.b.title) : esc(placeName(to.id))}`, note: `Choose a building for ${esc(missing.o.b.title)} below to time this walk.` };
   const title = r ? `${esc(placeName(from.id))} to ${esc(placeName(to.id))}` : `Stay in ${esc(placeName(to.id))}`;
   if (!from.o) return { title, note: `Leave by ${clockAt(to.o.from - m * 60000)} for ${esc(to.o.b.title)} at ${clockAt(to.o.from)}.` };
   if (!to.o) return { title, note: `${esc(from.o.b.title)} ends at ${clockAt(from.o.to)}, so you’re back by ${clockAt(from.o.to + m * 60000)}.` };
@@ -2001,8 +2029,11 @@ function renderMap() {
   }
   if (!$('#map-garage').options.length) {
     fillPlaces($('#map-garage'), [['', 'Choose your garage']], ['garage', 'housing']);
-    for (const id of ['#map-from', '#map-to']) fillPlaces($(id), [['', 'Choose a place']], ['garage', 'class', 'other', 'housing']);
   }
+  if (!window.Campus.setHome(state.campus?.home)) window.Campus.setHome(null);
+  const at = window.Campus.byId.home, has = at ? 'home' : 'none';
+  if ($('#map-from').dataset.has !== has) for (const id of ['#map-from', '#map-to']) { fillPlaces($(id), [['', 'Choose a place'], ...(at ? [['home', 'Apartment']] : [])], ['garage', 'class', 'other', 'housing']); $(id).dataset.has = has; }
+  if (!at && mapPick && [mapPick.from, mapPick.to].includes('home')) mapPick = null;
   if (mapScene === undefined) {
     try { mapScene = window.Campus.scene({ box: $('#map-box'), canvas: $('#map-canvas'), labels: $('#map-labels'), calm: () => calm, onPick: pickPlace }); } catch (e) { console.error(e); mapScene = null; }
     mapTheme = state.theme;
@@ -2011,20 +2042,25 @@ function renderMap() {
   $('#map-wait').hidden = !!mapScene; $('#map-buttons').hidden = !mapScene;
   if (!mapScene) $('#map-wait').textContent = 'This browser can’t draw the 3D map. The walk times on this page still work.';
 
-  const t = today(), g = garage();
+  const t = today(), g = base(), home = fromHome();
   if (!mapDay || !classesOn(mapDay).length) {
     const o = blocksFrom(t, 130, state.blocks.filter((b) => b.kind === 'class')).find((x) => x.to > Date.now());
     mapDay = o ? o.day : classDay(t, -1);
   }
   const legs = mapDay ? dayWalks(mapDay) : [];
   if (mapPick && mapPick.leg >= legs.length) mapPick = null;
-  $('#map-garage').value = g || '';
+  $('#map-garage').value = garage() || ''; $('#map-garage-box').hidden = home; $('#map-home').hidden = !home;
+  document.querySelectorAll('[data-act="map-base"]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.base === 'home') === home));
+  if (mapPlacing && !(home && mapScene)) mapPlacing = false;
+  const tap = mapScene ? (at ? '<button class="quiet" data-act="home-tap">Move it on the map</button>' : '<button class="btn-solid flex-1" data-act="home-tap">Tap it on the map</button>') : '', here = navigator.geolocation ? `<button class="${at ? 'quiet' : 'btn-line flex-1'}" data-act="home-here">${at ? 'Set to where I am' : 'I’m there now'}</button>` : '';
+  $('#map-home').innerHTML = at ? `<p class="text-sm text-muted">Your apartment is on the map.</p><div class="flex flex-wrap gap-x-4">${tap}${here}<button class="quiet" data-act="home-remove">Remove it</button></div>`
+    : `<p class="text-muted">Show where your apartment is to time the walk in and back. You don’t need to type an address.</p><div class="mt-3 flex flex-wrap gap-2">${tap}${here}</div>`;
   $('#map-pace').value = state.campus?.pace || 'normal'; $('#map-stairs').checked = !!state.campus?.noStairs;
   $('#map-day').textContent = mapDay ? (mapDay === t ? 'Today' : fmt(mapDay, { weekday: 'long', month: 'short', day: 'numeric' })) : 'Your walks';
   $('#map-days').hidden = !mapDay;
   if (mapDay) { $('[data-act="map-prev"]').disabled = !classDay(addDays(mapDay, -1), -1); $('[data-act="map-next"]').disabled = !classDay(addDays(mapDay, 1), 1); }
   $('#map-legs').innerHTML = !mapDay ? `<p class="text-muted">Add your class times, with rooms, and your walks for each day will show here.</p><button class="btn-line mt-3" data-act="add-class-time">${icon('plus')}Add class times</button>`
-    : `${g ? '' : '<p class="pb-2 text-muted">Choose where you park to time the walk in and back.</p>'}${legs.length ? `<ol>${legs.map((l, i) => {
+    : `${g || home ? '' : '<p class="pb-2 text-muted">Choose where you park to time the walk in and back.</p>'}${legs.length ? `<ol>${legs.map((l, i) => {
       const x = legText(l), inner = `<span class="min-w-0 flex-1 [overflow-wrap:anywhere]"><span class="block font-bold">${x.title}</span><span class="nums block text-sm text-muted">${x.note}</span>${x.warn ? `<span class="block text-sm font-bold text-bills">${x.warn}</span>` : ''}</span>`;
       return `<li>${l.r ? `<button id="leg-${i}" class="row w-full rounded-sm px-2 text-left hover:bg-well aria-pressed:bg-c-soft" data-act="map-leg" data-id="${i}" aria-pressed="${mapPick?.leg === i}">${inner}<b class="display nums shrink-0 text-lg ${x.warn ? 'text-bills' : 'text-c'}">${walkText(l.r)}</b></button>` : `<div class="row px-2">${inner}</div>`}</li>`;
     }).join('')}</ol>` : g ? '' : '<p class="text-muted">There’s one class this day.</p>'}`;
@@ -2036,8 +2072,9 @@ function renderMap() {
 
   /* What's drawn: one walk if you've picked one, or else the whole day. */
   const one = pair ? pr && { r: pr, from: pair.from, to: pair.to } : mapPick && legs[mapPick.leg] && { r: legs[mapPick.leg].r, from: legs[mapPick.leg].from.id, to: legs[mapPick.leg].to.id };
-  const info = $('#map-info'); info.hidden = !one;
-  if (one) info.innerHTML = `<span class="min-w-0 flex-1 text-sm"><b class="display nums text-lg text-c">${walkText(one.r)}</b><span class="block leading-snug">${esc(placeName(one.from))} to ${esc(placeName(one.to))}</span><span class="block text-muted">${walkDetail(one.r)}</span></span><button class="icon-btn" data-act="map-clear" aria-label="Show the whole day">${icon('x')}</button>`;
+  const info = $('#map-info'); info.hidden = !one && !mapPlacing;
+  if (mapPlacing) info.innerHTML = `<span class="min-w-0 flex-1 text-sm"><b class="block">Tap your apartment</b><span class="block text-muted">Zoom in to find your building. Streets are named.</span></span><button class="icon-btn" data-act="home-cancel" aria-label="Cancel">${icon('x')}</button>`;
+  else if (one) info.innerHTML = `<span class="min-w-0 flex-1 text-sm"><b class="display nums text-lg text-c">${walkText(one.r)}</b><span class="block leading-snug">${esc(placeName(one.from))} to ${esc(placeName(one.to))}</span><span class="block text-muted">${walkDetail(one.r)}</span></span><button class="icon-btn" data-act="map-clear" aria-label="Show the whole day">${icon('x')}</button>`;
   if (!mapScene) return;
   const stops = new Map(), routes = [];
   if (pair) { for (const id of [pair.from, pair.to]) if (id) stops.set(id, ''); if (pr) routes.push({ line: pr.line, on: true }); }
@@ -2053,8 +2090,9 @@ function renderMap() {
     const first = !mapShown; mapShown = sig;
     mapScene.show(stops, routes);
     const pts = routes.filter((r) => r.on).flatMap((r) => r.line), ends = one ? [one.from, one.to] : [...stops.keys()];
-    if (ends.length) mapScene.fit([...pts, ...ends.map((id) => window.Campus.byId[id].at)], first, one ? info.offsetHeight + 8 : 0);
+    if (ends.length && !mapPlacing) mapScene.fit([...pts, ...ends.map((id) => window.Campus.byId[id].at)], first, one ? info.offsetHeight + 8 : 0);
   }
+  mapScene.place(mapPlacing);
   if (mapTheme !== state.theme) { mapTheme = state.theme; mapScene.recolor(); }
 }
 /* One line for each class and room, to check or change its building. */
@@ -2078,9 +2116,10 @@ function renderMapRooms() {
     $('#map-rooms').append(el);
   });
 }
-/* Tapping a building walks there from your garage, or from the last place you tapped. */
-function pickPlace(id) {
-  const was = mapPick && mapPick.leg === undefined ? mapPick : null, from = was?.from || garage();
+/* Tapping a building walks there from your garage or apartment, or from the last place you tapped. */
+function pickPlace(id, at) {
+  if (mapPlacing) return setHome(...at);
+  const was = mapPick && mapPick.leg === undefined ? mapPick : null, from = was?.from || base();
   mapPick = !from || from === id ? { from: id, to: '' } : { from, to: id };
   render();
 }
@@ -2556,6 +2595,11 @@ const ACT = {
   backup: backupForm,
   'map-in': () => mapScene.zoom(0.7), 'map-out': () => mapScene.zoom(1.4), 'map-turn': () => mapScene.turn(Math.PI / 4), 'map-all': () => mapScene.home(),
   'map-prev': () => mapStep(-1), 'map-next': () => mapStep(1), 'map-retry': () => render(),
+  'map-base': (el) => { mapPick = null; mapPlacing = false; setCampus({ from: el.dataset.base === 'home' ? 'home' : undefined }); },
+  'home-tap': () => { mapPlacing = true; mapPick = null; render(); $('#map-box').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); $('#map-canvas').focus({ preventScroll: true }); },
+  'home-cancel': () => { mapPlacing = false; render(); },
+  'home-here': homeFromHere,
+  'home-remove': () => { const was = state.campus.home; mapPick = null; mapPlacing = false; setCampus({ home: undefined }); toast('Your apartment was removed.', { label: 'Undo', run: () => setCampus({ home: was }) }); },
   'map-clear': () => { mapPick = null; render(); },
   'map-leg': (el) => {
     const i = +el.dataset.id; mapPick = mapPick?.leg === i ? null : { leg: i }; render();

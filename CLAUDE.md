@@ -25,6 +25,7 @@ Opened anywhere other than claude.ai, `window.claude` is absent. There the page 
 8. Class times on the schedule, exams with a study plan, a GPA goal, a page for each class, and correct two-week pay periods.
 9. A 3D campus map of the University of Cincinnati's Uptown campus, with walk times between classes and back to their garage.
 10. Real hills on the campus map, counted in the walk times.
+11. Walks that start from their apartment instead of the garage.
 
 The user's computer runs Windows, and their time zone is America/Indianapolis. They are in a university rocketry club, so engineering vocabulary is fine.
 
@@ -43,7 +44,7 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - Saved under the `localStorage` key `my-planner-v1`. Never rename this key or any item ids, because saved data and synced documents depend on them.
 - `clean(raw)` is the only way data enters `state`, whether from old saves, imports or sync. When adding a field, give it a default and a validation there, and older data must still load.
 - Fields that belong to the device or the sign-in are listed in `DEVICE`. They stay out of sync and backups, and `keepDevice()` carries them across an import. Add any new per-device setting there.
-- The lists are `assignments`, `courses`, `semesters`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs), `pay` (the paycheck inputs), `goal` (the GPA goal) and `campus` (the garage, pace and stairs setting for the campus map).
+- The lists are `assignments`, `courses`, `semesters`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs), `pay` (the paycheck inputs), `goal` (the GPA goal) and `campus` (the garage, apartment, pace and stairs setting for the campus map).
 - A new optional field must be left `undefined` when it's empty, in `clean()` and wherever it's set. Otherwise every older synced item gets a different hash after an update and looks like a local edit.
 - Dates are local `YYYY-MM-DD` strings, never `toISOString()`.
 - A monthly bill is one record with per-month `paid` and `amounts`. A weekly block is one record with `skip` dates and an `until` date.
@@ -68,6 +69,10 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - Slopes change the speed by Tobler's hiking function (`onSlope()` in the build script), so a walk and its return can take different times. Never assume they match. Grades are held to 15%, because steeper ones are usually a wall beside the path.
 - The survey measured bare ground, so bridges and tunnels get their heights from where they meet the ground (`deckHeight`).
 - `ground(x, y)` in `campus.js` is the height everything is drawn at, 1.6 times as tall as it really is (`HILL`), and the page says hills are drawn taller. Anything lying on the ground goes through `drape()`. Contour lines are every 10 feet. Climbs on the page are real feet, not drawn ones.
+- The apartment is `campus.home`, a spot in whole meters from the middle of campus, and `campus.from` is `'home'` when the day's walks start there (`base()`). The user sets it by tapping the map or from the device's location. Never ask for the address, send the spot to a map service, or put it in this repository, which is public.
+- `setHome()` in `campus.js` joins that spot to the nearest streets and adds it to `byId` as the place `home`. `renderMap()` calls it before anything is timed. It refuses a spot off the map or far from a street.
+- `paths` in `campus-data.js` connect campus buildings and are drawn. `streets` cover the neighborhood, about 0.7 miles from the middle of campus, and are only for walks to and from the apartment. `AREA` in the build script and `onMap()` in `campus.js` have to match.
+- The other buildings (`town`) are built once and share one color, because there are over 3,000.
 - `fit()` is given the height of the walk's card, so the card never covers the end of a route.
 - `renderMap()` does nothing unless the map is open. It redraws the 3D picture only when the stops or routes change (`mapShown`), and the animation stops when the map is off screen. In light mode, shadows are blue rather than grey.
 

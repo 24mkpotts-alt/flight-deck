@@ -37,6 +37,8 @@ window.Campus = (() => {
   const roof = (ring, h) => { const z = finer(ring).map(([x, y]) => ground(x, y)); return Math.max(z.reduce((s, v) => s + v, 0) / z.length + h, Math.max(...z) + 3); };
 
 
+  /* Every other building in the area, with the height of its roof. */
+  const town = D.around.map((b) => { const ring = ccw(points(b, 1)); return { ring, top: roof(ring, b[0]) }; });
   const places = D.places.map((p) => {
     const shapes = p.shapes.map((s) => ccw(points(s))), big = [...shapes].sort((a, b) => area(b) - area(a))[0], xs = big.map((q) => q[0]), ys = big.map((q) => q[1]);
     const under = p.h < 2, at = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], tops = under ? [ground(...at) + 1] : shapes.map((s) => roof(s, p.h)); /* an underground garage is just a patch of ground */
@@ -63,20 +65,58 @@ window.Campus = (() => {
 
   /* ---------- Walking routes ---------- */
   const PACE = { slow: 1.25, normal: 1, fast: 0.85 };
-  const links = Array.from({ length: N }, () => []);
-  D.paths.forEach((p, i) => { links[p[0]].push([p[1], i, p[2] / 10]); links[p[1]].push([p[0], i, p[5] / 10]); }); /* uphill and downhill take different times */
-  const known = new Map();
+  const paths = [...D.paths, ...D.streets], P = paths.length, links = [], known = new Map();
+  function join() {
+    known.clear(); links.length = 0; for (let i = 0; i < nodes.length; i++) links.push([]);
+    paths.forEach((p, i) => { links[p[0]].push([p[1], i, p[2] / 10]); links[p[1]].push([p[0], i, p[5] / 10]); }); /* uphill and downhill take different times */
+  }
+  join();
+  /* Your apartment: a spot you choose, joined to the nearest streets. It's a place like any other once it's set.
+     Returns false if no street is near enough. */
+  const den = { id: 'home', name: 'Apartment', kind: 'home', at: null, shapes: [], tops: [], top: 0, way: [] };
+  function setHome(at) {
+    if (String(at || '') === String(den.at || '')) return true;
+    nodes.length = N; paths.length = P; den.at = null; delete byId.home; join();
+    const near = [], level = at ? from(places[0].id, true).time : []; /* only join streets you can reach without stairs */
+    if (at && onMap(...at)) for (let i = 0; i < P; i++) {
+      const p = paths[i]; if (p[4] || level[p[0]] === Infinity || level[p[1]] === Infinity) continue;
+      const line = [nodes[p[0]], ...points(p, 8), nodes[p[1]]]; let best = null, along = 0;
+      for (let k = 1; k < line.length; k++) {
+        const a = line[k - 1], dx = line[k][0] - a[0], dy = line[k][1] - a[1], l = Math.hypot(dx, dy), t = l ? Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / (l * l))) : 0, on = [a[0] + dx * t, a[1] + dy * t], m = Math.hypot(at[0] - on[0], at[1] - on[1]);
+        if (!best || m < best.m) best = { i, k, m, on, d: along + l * t };
+        along += l;
+      }
+      if (best.m < 150) near.push({ ...best, f: along ? best.d / along : 0, line });
+    }
+    const take = []; for (const n of near.sort((a, b) => a.m - b.m)) if (take.length < 4 && (!take.length || n.m < take[0].m + 60) && take.every((t) => Math.hypot(t.on[0] - n.on[0], t.on[1] - n.on[1]) > 18)) take.push(n);
+    if (take.length) {
+      const z = (p) => ground(...p) / HILL, me = nodes.push(at) - 1;
+      for (const { i, k, m, on, f, line } of take) {
+        const p = paths[i], n = nodes.push(on) - 1, flat = (l) => l.flatMap(([x, y]) => [x * 2, y * 2]), part = (s, pts, a, b) => paths.push([a, b, p[2] * s, p[3] * s, 0, p[5] * s, p[6] * s, p[7] * s, ...flat(pts)]);
+        part(f, line.slice(1, k), p[0], n); part(1 - f, line.slice(k, -1), n, p[1]);
+        const up = (z(on) - z(at)) * 10, secs = ((m * 1.3) / 1.35 + 12) * 10; paths.push([me, n, secs, m, 0, secs, Math.max(0, up), Math.max(0, -up)]);
+      }
+      const inBuilding = [...town.filter((b) => inside(...at, b.ring)).map((b) => b.top), ...places.filter((p) => p.shapes.some((s) => inside(...at, s))).map((p) => p.top)], ring = Array.from({ length: 8 }, (_, k) => [at[0] + 5 * Math.cos((k * Math.PI) / 4), at[1] + 5 * Math.sin((k * Math.PI) / 4)]);
+      den.top = Math.max(ground(...at) + 18, ...inBuilding.map((t) => t + 10)); den.tops = [den.top]; den.shapes = [ring]; den.way = [me, 0]; den.at = at; byId.home = den;
+    }
+    join();
+    return !at || !!den.at;
+  }
+  /* A latitude and longitude in meters east and north of the middle of campus, as in tools/build-campus.js. */
+  const spot = (lat, lon) => [(lon + 84.5135) * 111320 * Math.cos((39.1335 * Math.PI) / 180), (lat - 39.1335) * 111320];
+  const onMap = (x, y) => x > -1140 && x < 1520 && y > -1160 && y < 1160;
+  const everywhere = () => (den.at ? [...places, den] : places);
   function from(id, noStairs) {
     const name = id + (noStairs ? '*' : '');
     if (known.has(name)) return known.get(name);
-    const time = new Float64Array(N).fill(Infinity), via = new Int32Array(N).fill(-1), open = new Set(), way = byId[id].way;
+    const time = new Float64Array(nodes.length).fill(Infinity), via = new Int32Array(nodes.length).fill(-1), open = new Set(), way = byId[id].way;
     for (let i = 0; i < way.length; i += 2) { time[way[i]] = way[i + 1]; open.add(way[i]); }
     while (open.size) {
       let n = -1; for (const k of open) if (n < 0 || time[k] < time[n]) n = k;
       open.delete(n);
       for (const [m, i, s] of links[n]) {
         const t = time[n] + s;
-        if (!(noStairs && D.paths[i][4] === 1) && t < time[m] - 1e-9) { time[m] = t; via[m] = i; open.add(m); }
+        if (!(noStairs && paths[i][4] === 1) && t < time[m] - 1e-9) { time[m] = t; via[m] = i; open.add(m); }
       }
     }
     known.set(name, { time, via });
@@ -91,7 +131,7 @@ window.Campus = (() => {
     if (n < 0) return null;
     const line = [nodes[n]]; let meters = 0, stairs = 0, up = 0, down = 0;
     while (via[n] >= 0) {
-      const p = D.paths[via[n]], back = p[0] === n, mid = points(p, 8); /* followed from the end, so `back` means the path was walked from p[1] to p[0] */
+      const p = paths[via[n]], back = p[0] === n, mid = points(p, 8); /* followed from the end, so `back` means the path was walked from p[1] to p[0] */
       line.push(...(back ? mid : mid.reverse())); n = back ? p[1] : p[0]; line.push(nodes[n]);
       meters += p[3]; stairs += p[4] === 1 ? 1 : 0; up += p[back ? 7 : 6] / 10; down += p[back ? 6 : 7] / 10;
     }
@@ -140,7 +180,7 @@ window.Campus = (() => {
     const options = { antialias: true, alpha: false, powerPreference: 'low-power' };
     const gl = canvas.getContext('webgl', options);
     if (!gl) return null;
-    let solid, ribbon, layers, routes = [], stops = new Map(), routeBuffers = [], colors = {}, land = null, flatShapes = null, sheets = null, running = false, seen = true, frame = 0, drawnAt = 0, dirty = true, flight = null, size = [1, 1], lost = false;
+    let solid, ribbon, layers, routes = [], stops = new Map(), routeBuffers = [], colors = {}, land = null, flatShapes = null, sheets = null, around = null, placing = false, running = false, seen = true, frame = 0, drawnAt = 0, dirty = true, flight = null, size = [1, 1], lost = false;
     const home = () => ({ x: -20, y: -110, dist: 1500, yaw: -0.35, pitch: 0.85 }), cam = home();
 
     function program([vs, fs]) {
@@ -161,15 +201,26 @@ window.Campus = (() => {
 
     /* Each layer is position, normal and color for every corner. */
     function layer(mode) {
-      const v = [], c = [];
-      return { mode, add(x, y, z, nx, ny, nz, col, a = 1) { v.push(x, y, z, nx, ny, nz); c.push(col[0] * 255, col[1] * 255, col[2] * 255, a * 255); },
-        done() { const vb = gl.createBuffer(), cb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8ClampedArray(c), gl.STATIC_DRAW); return { mode, vb, cb, n: v.length / 6 }; } };
+      let v = new Float32Array(24576), c = new Uint8ClampedArray(16384), n = 0; /* typed arrays that double when full: there are half a million corners */
+      return {
+        add(x, y, z, nx, ny, nz, col, a = 1) {
+          let i = n * 6, k = n * 4; n++;
+          if (i + 6 > v.length) { const V = new Float32Array(v.length * 2), C = new Uint8ClampedArray(c.length * 2); V.set(v); C.set(c); v = V; c = C; }
+          v[i] = x; v[++i] = y; v[++i] = z; v[++i] = nx; v[++i] = ny; v[++i] = nz;
+          c[k] = col[0] * 255; c[++k] = col[1] * 255; c[++k] = col[2] * 255; c[++k] = a * 255;
+        },
+        /* `plain` leaves out the colors, for a layer drawn in one color. */
+        done(plain) {
+          const put = (data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
+          return { mode, vb: put(v.subarray(0, n * 6)), cb: plain ? null : put(c.subarray(0, n * 4)), n };
+        }
+      };
     }
     /* The shapes lying on the ground. They never change, so they're cut to fit it once. */
     function layFlat() {
       const strip = (line, w) => { const s = sides(line), t = []; for (let i = 1; i < line.length; i++) { const at = (k, e) => [line[k][0] + s[k][0] * w * e, line[k][1] + s[k][1] * w * e]; t.push(at(i - 1, 1), at(i - 1, -1), at(i, 1), at(i, 1), at(i - 1, -1), at(i, -1)); } return t; };
       const fill = (list) => list.flatMap((f) => triangles(ccw(points(f))));
-      flatShapes = { fields: drape(fill(D.fields)), paved: drape([...fill(D.plazas), ...D.paths.filter((p) => p[4] !== 2).flatMap((p) => strip([nodes[p[0]], ...points(p, 8), nodes[p[1]]], 1.1))]), roads: drape(D.roads.flatMap((r) => strip(points(r, 2), r[0] ? 6.5 : 4))) };
+      flatShapes = { fields: drape(fill(D.fields)), paved: drape([...fill(D.plazas), ...D.paths.filter((p) => p[4] !== 2).flatMap((p) => strip([nodes[p[0]], ...points(p, 8), nodes[p[1]]], 1.1))]), roads: drape(D.roads.flatMap((r) => strip(finer(points(r, 2), 80), r[0] ? 6.5 : 4))) };
       sheets = new Map(places.filter((p) => p.under).map((p) => [p.id, p.shapes.map((s) => ({ fill: drape(triangles(s)), edge: finer([...s, s[0]]) }))]));
     }
     function build(all = true) {
@@ -177,9 +228,9 @@ window.Campus = (() => {
       const base = dark ? mix(screen, [0, 0, 0], 0.25) : css('--well');
       colors = { base, route, dim: dark ? [0, 0, 0] : [0.02, 0.36, 0.52], /* daylight shadows are blue, not grey */ lit: dark ? [1, 1, 1] : mix(route, [1, 1, 1], 0.75) };
       const low = dark ? mix(screen, hud, 0.13) : mix([1, 1, 1], hud, 0.1);
-      const tone = { class: dark ? mix(screen, school, 0.34) : mix([1, 1, 1], school, 0.34), garage: dark ? mix(screen, bills, 0.36) : mix([1, 1, 1], bills, 0.36), housing: dark ? mix(screen, study, 0.24) : mix([1, 1, 1], study, 0.24), other: dark ? mix(screen, ink, 0.22) : mix([1, 1, 1], bezel, 0.6) };
-      const edge = { class: school, garage: bills, housing: study, other: dark ? mix(screen, ink, 0.6) : mix(bezel, hud, 0.5) };
-      const walls = layer(gl.TRIANGLES), lines = layer(gl.LINES);
+      const tone = { class: dark ? mix(screen, school, 0.34) : mix([1, 1, 1], school, 0.34), garage: dark ? mix(screen, bills, 0.36) : mix([1, 1, 1], bills, 0.36), housing: dark ? mix(screen, study, 0.24) : mix([1, 1, 1], study, 0.24), home: mix(screen, ink, 0.8), other: dark ? mix(screen, ink, 0.22) : mix([1, 1, 1], bezel, 0.6) };
+      const edge = { class: school, garage: bills, housing: study, home: ink, other: dark ? mix(screen, ink, 0.6) : mix(bezel, hud, 0.5) };
+      let walls = layer(gl.TRIANGLES), lines = layer(gl.LINES);
       if (!flatShapes) layFlat();
       if (all || !land) buildLand({ dark, base, hud, study, ink, bezel });
       const solidShape = (ring, h, fill, line, alpha, upright) => {
@@ -194,8 +245,12 @@ window.Campus = (() => {
         });
       };
       const faint = dark ? mix(screen, hud, 0.3) : mix([1, 1, 1], hud, 0.35);
-      for (const b of D.around) { const ring = ccw(points(b, 1)); solidShape(ring, roof(ring, b[0]), low, faint, 0.7, false); }
-      for (const p of places) {
+      if (!around) { /* thousands of shapes, so they're only made once and share one color */
+        for (const b of town) solidShape(b.ring, b.top, low, faint, 0.7, false);
+        around = { walls: walls.done(true), lines: lines.done(true) }; walls = layer(gl.TRIANGLES); lines = layer(gl.LINES);
+      }
+      around.walls.col = [...low, 1]; around.lines.col = [...faint, 0.7];
+      for (const p of everywhere()) {
         const on = stops.has(p.id), e = edge[p.kind], fill = on ? (dark ? mix(screen, e, 0.72) : mix([1, 1, 1], e, 0.72)) : tone[p.kind], line = on ? (dark ? mix(e, [1, 1, 1], 0.5) : mix(e, [0, 0, 0], 0.3)) : e;
         if (!p.under) { p.shapes.forEach((s, i) => solidShape(s, p.tops[i], fill, line, on ? 1 : 0.75, on)); continue; }
         for (const s of sheets.get(p.id)) {
@@ -219,7 +274,7 @@ window.Campus = (() => {
       /* Past the edge of the survey the ground levels off, out into the haze. */
       for (const [j, y] of [[0, -far], [h - 1, far]]) for (let i = 0; i < w - 1; i++) { put(i, j); put(i + 1, j); put(i, j, X(i), y); put(i + 1, j); put(i + 1, j, X(i + 1), y); put(i, j, X(i), y); }
       for (const [i, x] of [[0, -far], [w - 1, far]]) { for (let j = 0; j < h - 1; j++) { put(i, j); put(i, j + 1); put(i, j, x); put(i, j + 1); put(i, j + 1, x); put(i, j, x); } for (const [j, y] of [[0, -far], [h - 1, far]]) { put(i, j); put(i, j, x); put(i, j, x, y); put(i, j); put(i, j, x, y); put(i, j, X(i), y); } }
-      const flat = (v, col) => { for (let i = 0; i < v.length; i += 3) paint.add(v[i], v[i + 1], v[i + 2], ...slope(v[i], v[i + 1]), col); };
+      const flat = (v, col) => { v.tilts ||= Array.from({ length: v.length / 3 }, (_, i) => slope(v[3 * i], v[3 * i + 1])); for (let i = 0; i < v.length; i += 3) { const t = v.tilts[i / 3]; paint.add(v[i], v[i + 1], v[i + 2], t[0], t[1], t[2], col); } };
       flat(flatShapes.fields, mix(base, study, dark ? 0.16 : 0.18)); flat(flatShapes.paved, mix(base, hud, dark ? 0.2 : 0.22)); flat(flatShapes.roads, dark ? mix(base, ink, 0.17) : mix([1, 1, 1], bezel, 0.62));
       const gap = 3.048 * HILL;
       for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) for (const t of [[[i, j], [i + 1, j], [i, j + 1]], [[i + 1, j], [i + 1, j + 1], [i, j + 1]]]) {
@@ -245,7 +300,7 @@ window.Campus = (() => {
       dirty = true;
     }
     function start() {
-      solid = program(SOLID); ribbon = program(ROUTE); layers = land = null; routeBuffers = [];
+      solid = program(SOLID); ribbon = program(ROUTE); layers = land = around = null; routeBuffers = [];
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
       build(); buildRoutes();
     }
@@ -267,7 +322,7 @@ window.Campus = (() => {
     const onGround = (px, py) => { const { eye, d } = ray(px, py); if (d[2] > -0.02) return null; const t = (ground(cam.x, cam.y) - eye[2]) / d[2]; return [eye[0] + d[0] * t, eye[1] + d[1] * t]; };
     function limit() {
       cam.dist = Math.min(3400, Math.max(110, cam.dist)); cam.pitch = Math.min(1.5, Math.max(0.3, cam.pitch));
-      cam.x = Math.min(1150, Math.max(-750, cam.x)); cam.y = Math.min(850, Math.max(-800, cam.y)); dirty = true; wake();
+      cam.x = Math.min(1500, Math.max(-1120, cam.x)); cam.y = Math.min(1140, Math.max(-1140, cam.y)); dirty = true; wake();
     }
     function fly(to, now) {
       flight = null;
@@ -297,20 +352,24 @@ window.Campus = (() => {
       cam.x += -cy * dx * k - sy * up; cam.y += -sy * dx * k + cy * up; limit();
     }
     function turn(yaw, pitch) { flight = null; cam.yaw += yaw; cam.pitch += pitch; limit(); }
-    function pick(px, py) {
+    const pick = (px, py) => hit(px, py)?.id || null;
+    /* What's under a point on the screen: the building, if any, and the spot that was touched. */
+    function hit(px, py) {
       const { eye, d } = ray(px, py); let best = null;
       if (d[2] >= -0.001) return null;
       /* Where the ray meets the ground. Nothing past that can be seen. */
       const above = (t) => eye[2] + d[2] * t - ground(eye[0] + d[0] * t, eye[1] + d[1] * t);
       let land = 0; while (land < 9000 && above(land) > 0) land += 5;
       for (const p of places) if (p.under && p.shapes.some((s) => inside(eye[0] + d[0] * land, eye[1] + d[1] * land, s))) best = { t: land, id: p.id };
-      for (const p of places) if (!p.under) for (let z = p.top; z >= p.top - 90; z -= 2) {
+      for (const p of everywhere()) if (!p.under) for (let z = p.top; z >= p.top - 90; z -= 2) {
         const t = (z - eye[2]) / d[2]; if (t < 0) continue;
         if (t > land + 5 || (best && t >= best.t)) break;
         const x = eye[0] + d[0] * t, y = eye[1] + d[1] * t;
         if (p.shapes.some((s, i) => z <= p.tops[i] && inside(x, y, s))) { best = { t, id: p.id }; break; }
       }
-      return best && best.id;
+      const spotAt = (t) => [eye[0] + d[0] * t, eye[1] + d[1] * t];
+      if (placing) for (const b of town) { const t = (b.top - eye[2]) / d[2]; if (t > 0 && t < (best ? best.t : land) && inside(...spotAt(t), b.ring)) best = { t }; }
+      return { id: best?.id, at: spotAt(best ? best.t : land) };
     }
 
     /* ---------- Touch, mouse and keys ---------- */
@@ -332,30 +391,37 @@ window.Campus = (() => {
     });
     const up = (e) => {
       const was = fingers.get(e.pointerId); fingers.delete(e.pointerId); gesture = null;
-      if (was && e.type === 'pointerup' && moved <= 5 && e.button === 0) { const id = pick(...was); if (id) onPick(id); }
+      if (was && e.type === 'pointerup' && moved <= 5 && e.button === 0) { const h = hit(...was); if (h && (h.id || placing)) onPick(h.id, h.at); }
     };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 30 : e.deltaY)) * 0.0035), ...spot(e)); }, { passive: false });
     canvas.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const go = { ArrowLeft: () => (e.shiftKey ? turn(-0.15, 0) : pan(50, 0)), ArrowRight: () => (e.shiftKey ? turn(0.15, 0) : pan(-50, 0)), ArrowUp: () => (e.shiftKey ? turn(0, 0.1) : pan(0, 50)), ArrowDown: () => (e.shiftKey ? turn(0, -0.1) : pan(0, -50)), '+': () => zoom(0.8), '=': () => zoom(0.8), '-': () => zoom(1.25) }[e.key];
+      const go = { ArrowLeft: () => (e.shiftKey ? turn(-0.15, 0) : pan(50, 0)), ArrowRight: () => (e.shiftKey ? turn(0.15, 0) : pan(-50, 0)), ArrowUp: () => (e.shiftKey ? turn(0, 0.1) : pan(0, 50)), ArrowDown: () => (e.shiftKey ? turn(0, -0.1) : pan(0, -50)), '+': () => zoom(0.8), '=': () => zoom(0.8), '-': () => zoom(1.25), ...(placing && { Enter: () => onPick(undefined, [cam.x, cam.y]) }) }[e.key];
       if (go) { e.preventDefault(); go(); }
     });
 
     /* ---------- Labels: your stops always, other buildings where there's room ---------- */
-    const order = { class: 1, garage: 2, other: 3, housing: 4 };
-    const tags = places.map((p) => { const el = document.createElement('span'); el.className = 'map-tag'; el.textContent = p.name; el.style.visibility = 'hidden'; labels.append(el); return { p, el, shown: false, w: 0, h: 0 }; });
+    const order = { home: 0, class: 1, garage: 2, other: 3, housing: 4, street: 5 };
+    const rank = (t) => (placing && t.spots ? (t.big ? 0.5 : 0.7) : order[t.p.kind]); /* street names come first while you're choosing a spot */
+    const tags = [...places, den].map((p) => { const el = document.createElement('span'); el.className = 'map-tag'; el.textContent = p.name; el.style.visibility = 'hidden'; labels.append(el); return { p, el, shown: false, w: 0, h: 0 }; });
+    /* Street names. Each one sits at the part of the street nearest the middle of the picture. */
+    const names = new Map();
+    for (const r of D.roads) if (r[1]) { const line = finer(points(r, 2), 60); names.set(r[1], [...(names.get(r[1]) || []), ...line.filter(([x, y]) => x > -1140 && x < 1520 && y > -1160 && y < 1160)]); }
+    for (const [name, spots] of names) if (spots.length) { const el = document.createElement('span'); el.className = 'map-tag street'; el.textContent = name; el.style.visibility = 'hidden'; labels.append(el); tags.push({ p: { id: '', name, kind: 'street', top: 0, at: spots[0] }, spots, big: D.roads.some((r) => r[0] && r[1] === name), el, shown: false, w: 0, h: 0 }); }
     function label() {
       for (const t of tags) { const s = stops.get(t.p.id), text = s ? `${s}${t.p.name}` : t.p.name; t.stop = stops.has(t.p.id); if (t.el.textContent !== text) t.el.textContent = text; t.el.classList.toggle('stop', t.stop); t.w = 0; }
       dirty = true;
     }
     function placeLabels(m) {
       const taken = [{ l: size[0] - 58, r: size[0], t: 0, b: 210 }]; /* the zoom buttons */
-      for (const t of [...tags].sort((a, b) => b.stop - a.stop || order[a.p.kind] - order[b.p.kind])) {
+      for (const t of [...tags].sort((a, b) => b.stop - a.stop || rank(a) - rank(b))) {
+        if (t.spots) { let d = Infinity; for (const s of t.spots) { const e = (s[0] - cam.x) ** 2 + (s[1] - cam.y) ** 2; if (e < d) { d = e; t.p.at = s; } } t.p.top = ground(...t.p.at); }
+        if (!t.p.at) { if (t.shown) { t.shown = false; t.el.style.visibility = 'hidden'; } continue; }
         const [x, y] = t.p.at, z = t.p.top + 2, w = m[3] * x + m[7] * y + m[11] * z + m[15];
         const sx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w / 2 + 0.5) * size[0], sy = (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w / 2) * size[1];
-        let show = w > 0 && sx > 0 && sy > 0 && sx < size[0] && sy < size[1] && (t.stop || w < 750);
+        let show = w > 0 && sx > 0 && sy > 0 && sx < size[0] && sy < size[1] && (t.stop || w < (t.spots ? (placing ? 3000 : 420) : 750));
         if (show) {
           if (!t.w) { t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
           const l = Math.max(4, Math.min(size[0] - t.w - 4, sx - t.w / 2)), b = { l, r: l + t.w, t: sy - t.h - 4, b: sy - 4 };
@@ -376,10 +442,11 @@ window.Campus = (() => {
       gl.useProgram(solid.pr); gl.uniformMatrix4fv(solid.un.m, false, m); gl.uniform3fv(solid.un.eye, eye); gl.uniform2f(solid.un.fog, cam.dist + 500, cam.dist * 1.6 + 1900); gl.uniform3fv(solid.un.back, colors.base); gl.uniform3fv(solid.un.dim, colors.dim);
       const part = (l) => {
         gl.bindBuffer(gl.ARRAY_BUFFER, l.vb); gl.enableVertexAttribArray(solid.at.p); gl.vertexAttribPointer(solid.at.p, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(solid.at.n); gl.vertexAttribPointer(solid.at.n, 3, gl.FLOAT, false, 24, 12);
-        gl.bindBuffer(gl.ARRAY_BUFFER, l.cb); gl.enableVertexAttribArray(solid.at.c); gl.vertexAttribPointer(solid.at.c, 4, gl.UNSIGNED_BYTE, true, 4, 0); gl.drawArrays(l.mode, 0, l.n);
+        if (l.cb) { gl.bindBuffer(gl.ARRAY_BUFFER, l.cb); gl.enableVertexAttribArray(solid.at.c); gl.vertexAttribPointer(solid.at.c, 4, gl.UNSIGNED_BYTE, true, 4, 0); } else { gl.disableVertexAttribArray(solid.at.c); gl.vertexAttrib4f(solid.at.c, ...l.col); }
+        gl.drawArrays(l.mode, 0, l.n);
       };
       gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 2); part(land.hill);
-      gl.depthMask(false); gl.polygonOffset(1, 1); part(land.paint); part(land.rings); gl.depthMask(true); part(layers.walls); gl.disable(gl.POLYGON_OFFSET_FILL); part(layers.lines);
+      gl.depthMask(false); gl.polygonOffset(1, 1); part(land.paint); part(land.rings); gl.depthMask(true); part(around.walls); part(layers.walls); gl.disable(gl.POLYGON_OFFSET_FILL); part(around.lines); part(layers.lines);
       for (const l of Object.values(solid.at)) gl.disableVertexAttribArray(l);
       if (routeBuffers.length) {
         gl.useProgram(ribbon.pr); gl.uniformMatrix4fv(ribbon.un.m, false, m); gl.uniform3fv(ribbon.un.lit, colors.lit);
@@ -423,6 +490,8 @@ window.Campus = (() => {
     return {
       /* stops: Map of place id to the text before its name. routes: [{ line, on }]. */
       show(nextStops, nextRoutes) { stops = nextStops; routes = nextRoutes; if (!lost) { build(false); buildRoutes(); } label(); wake(); },
+      /* While you're choosing a spot, a tap gives the spot instead of only buildings, and more streets are named. */
+      place(on) { if (on === placing) return; placing = on; if (on) fly(den.at ? { x: den.at[0], y: den.at[1], dist: 450, pitch: 1.2 } : { ...home(), x: 120, y: 0, dist: 2600, yaw: 0, pitch: 1.3 }); dirty = true; wake(); },
       recolor() { if (!lost) build(); wake(); },
       run(on) { if (on === running) return; running = on; if (on) { measure(); dirty = true; wake(); } },
       fit, zoom, turn: (a) => fly({ yaw: cam.yaw + a }), home: () => fly(home()),
@@ -430,5 +499,5 @@ window.Campus = (() => {
     };
   }
 
-  return { places, byId, guess, route, scene, triangles, area, ground, drape, around: D.around };
+  return { places, byId, guess, route, scene, triangles, area, ground, drape, setHome, spot, onMap, around: D.around };
 })();
