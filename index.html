@@ -8,11 +8,13 @@
 <meta name="claude:search" content="A personal student dashboard styled like an aircraft cockpit, styled as a glowing sci-fi heads-up display, with instrument panels that assemble on screen, spinning dials and a start-up sequence. Track assignments, semester and cumulative GPA, work shifts, study time, daily tasks, monthly bills and take-home pay after taxes, with a countdown to the next deadline, a calendar and a Pomodoro focus timer. Also called a school planner, study planner or homework tracker.">
 
 <script>
-  /* Set the theme before anything paints. Night is the default. */
+  /* Set the theme before anything paints. Night is the default. Only the iPhone or iPad home screen app has
+     navigator.standalone set to true, and .app turns on the touch rules below. */
   (function () {
     var theme = null;
     try { theme = (JSON.parse(localStorage.getItem('my-planner-v1')) || {}).theme; } catch (e) {}
     document.documentElement.classList.toggle('dark', theme !== 'light');
+    document.documentElement.classList.toggle('app', navigator.standalone === true);
   })();
 </script>
 
@@ -150,11 +152,19 @@
   /* ---------- Heads-up display ---------- */
   @property --l { syntax: "<length>"; inherits: false; initial-value: 14px; }
   body {
+    background-color: var(--panel); /* also in Tailwind, but that arrives later and would flash white first */
     background-image: radial-gradient(ellipse 90% 55% at 50% -8%, var(--haze), transparent 70%),
       linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
     background-size: 100% 100%, 32px 32px, 32px 32px;
     background-attachment: fixed;
   }
+  /* The iPhone home screen app: no bounce at the ends of the page, no zoom on a double tap (pinching still
+     works), no text selection when a button is held, and the page stays put behind an open form. */
+  .app, .app body { overscroll-behavior-y: none; }
+  .app #dlg, .app #wall { overscroll-behavior: contain; }
+  .app, .app #dlg, .app #wall { touch-action: manipulation; }
+  .app :is(button, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .app:has(#dlg[open]) { overflow: hidden; }
   .display, h1, h2, .title { font-family: "Oxanium Variable", "B612", sans-serif; letter-spacing: .01em; }
   .du, #dlg { box-shadow: 0 12px 34px -20px var(--glow), inset 0 1px 0 var(--sheen); background-image: linear-gradient(180deg, var(--sheen), transparent 140px); }
   /* Corner brackets: they grow on hover and draw in when a panel appears. */
@@ -255,7 +265,9 @@
   :is(#boot, #wall) .core { fill: var(--hud); stroke: none; opacity: .9; animation: core 1.6s ease-in-out infinite; filter: drop-shadow(0 0 10px var(--hud)); }
   :is(#boot, #wall) .name { font-family: "Oxanium Variable", sans-serif; font-size: 1.75rem; font-weight: 700; letter-spacing: .04em; animation: decode .9s .25s cubic-bezier(.2, .8, .2, 1) backwards; }
   #boot { cursor: pointer; }
-  #wall { --c: var(--hud); overflow-y: auto; padding: 1.5rem; text-align: center; }
+  /* safe: when a sideways phone is too short for it all, keep the top reachable by scrolling */
+  #wall { --c: var(--hud); overflow-y: auto; justify-content: safe center; text-align: center;
+    padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left)); }
   #wall svg { width: min(40vw, 170px); flex-shrink: 0; }
   #boot ol { min-height: 9rem; text-align: center; color: var(--panel-muted); font-size: .95rem; line-height: 1.8; }
   #boot li { width: fit-content; margin-inline: auto; white-space: nowrap; animation: type .45s steps(24, end) backwards; animation-delay: calc(var(--i) * .22s + .55s); }
@@ -329,7 +341,7 @@
   </defs>
 </svg>
 
-<div id="app" class="mx-auto max-w-7xl px-2.5 lg:flex lg:gap-6 lg:px-6 lg:py-7">
+<div id="app" class="mx-auto max-w-7xl pl-[max(.625rem,env(safe-area-inset-left))] pr-[max(.625rem,env(safe-area-inset-right))] lg:flex lg:gap-6 lg:px-6 lg:py-7">
 
   <header class="flex items-center justify-between px-1.5 pt-[max(.5rem,env(safe-area-inset-top))] text-panel-ink lg:hidden">
     <span class="display text-lg font-bold">Flight deck</span>
@@ -342,7 +354,7 @@
 
   <div class="contents lg:flex lg:w-44 lg:shrink-0 lg:flex-col">
     <p class="display hidden text-xl font-bold text-panel-ink lg:mb-6 lg:mt-1.5 lg:block">Flight deck</p>
-    <nav aria-label="Sections" id="tabs" class="fixed inset-x-0 bottom-0 z-20 flex gap-1.5 bg-panel px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex-col lg:p-0">
+    <nav aria-label="Sections" id="tabs" class="fixed inset-x-0 bottom-0 z-20 flex gap-1.5 bg-panel pl-[max(.5rem,env(safe-area-inset-left))] pr-[max(.5rem,env(safe-area-inset-right))] pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex-col lg:p-0">
       <button class="key" style="--lamp:var(--home)" data-go="home"><span class="lamp"></span>Overview</button>
       <button class="key" style="--lamp:var(--school)" data-go="school"><span class="lamp"></span>School</button>
       <button class="key" style="--lamp:var(--shift)" data-go="schedule"><span class="lamp"></span>Schedule</button>
@@ -724,7 +736,7 @@
   </main>
 </div>
 
-<dialog id="dlg" class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-md border border-[var(--frame)] bg-sheet p-5 text-ink" aria-labelledby="dlg-title"></dialog>
+<dialog id="dlg" class="m-auto max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-md border border-[var(--frame)] bg-sheet p-5 text-ink" aria-labelledby="dlg-title"></dialog>
 <div id="toast" role="status" class="fixed inset-x-4 bottom-28 z-30 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-4 rounded-xl bg-ink px-5 py-2 text-sheet lg:bottom-8" hidden></div>
 <input type="file" id="import-file" accept=".json,application/json" hidden>
 <input type="file" id="canvas-file" accept=".ics,text/calendar" hidden>
@@ -1104,6 +1116,8 @@ async function signIn() {
   const fb = window.firebase, google = new fb.auth.GoogleAuthProvider();
   google.setCustomParameters({ prompt: 'select_account' });
   wallError('');
+  /* In the iPhone home screen app the Google window can get lost without telling the page. */
+  const lost = inIosApp && setTimeout(() => wallError('Still waiting for Google. If its window is gone, tap Sign in with Google to try again.'), 30000);
   const again = !!store; /* was connected earlier on this page: reload so nothing half-finished carries over */
   try {
     const { user } = await fb.auth().signInWithPopup(google);
@@ -1111,6 +1125,7 @@ async function signIn() {
     connect(user);
     if (state.signedIn) toast('Signed in. Your planner now syncs.');
   } catch (e) {
+    if (e.code === 'auth/popup-closed-by-user' && inIosApp) return wallError('The Google window closed before sign-in finished. Tap Sign in with Google to try again.');
     if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) return;
     wallError({
       'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this page, then try again.',
@@ -1119,7 +1134,7 @@ async function signIn() {
       'auth/admin-restricted-operation': 'This planner isn’t taking new accounts. Sign in with the account you used before.',
       'auth/operation-not-supported-in-this-environment': 'Sign-in doesn’t work from a file on your computer. Open the planner at its web address.'
     }[e.code] || 'Sign-in didn’t work. Check your connection and try again.');
-  }
+  } finally { clearTimeout(lost); }
 }
 /* How many items here aren't in your account yet. */
 function unsynced() {
@@ -1920,24 +1935,35 @@ function renderSettings() {
    keeps a copy. Neither is used on claude.ai or from a plain file.
    ============================================================ */
 const installable = !published && /^https?:$/.test(location.protocol) && isSecureContext;
+const inIosApp = navigator.standalone === true;
+const onApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+/* An iPhone shows a white screen while the app opens, unless there's a picture of exactly its size.
+   tools/build-splash.js makes them: width x height @ pixels per point, held upright. */
+const SPLASH = ['320x568@2', '375x667@2', '414x736@3', '375x812@3', '414x896@2', '414x896@3', '390x844@3', '428x926@3', '393x852@3', '430x932@3', '402x874@3', '440x956@3', '420x912@3'];
 let installPrompt = null;
 function setUpApp() {
   if (!installable) return;
-  for (const [rel, href] of [['manifest', 'app.webmanifest'], ['icon', 'icon-192.png'], ['apple-touch-icon', 'icon-180.png']]) {
-    const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.append(l);
+  const links = [['manifest', 'app.webmanifest'], ['icon', 'icon-192.png'], ['apple-touch-icon', 'icon-180.png']];
+  if (onApple) {
+    /* No status bar style on purpose: Apple says to leave it out, so the bar takes the page's color. */
+    const m = document.createElement('meta'); m.name = 'apple-mobile-web-app-capable'; m.content = 'yes'; document.head.append(m);
+    const mine = `${screen.width}x${screen.height}@${devicePixelRatio}`;
+    if (SPLASH.includes(mine)) links.push(['apple-touch-startup-image', `splash/${mine}.png`, '(orientation: portrait)']);
+  }
+  for (const [rel, href, media] of links) {
+    const l = document.createElement('link'); l.rel = rel; l.href = href; if (media) l.media = media; document.head.append(l);
   }
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; renderAppCard(); });
   addEventListener('appinstalled', () => { installPrompt = null; renderAppCard(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 function renderAppCard() {
-  const inApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const inApp = matchMedia('(display-mode: standalone)').matches || inIosApp;
   $('#set-app').hidden = !installable;
   $('#set-app-btn').hidden = inApp || !installPrompt;
   $('#set-app-text').textContent = inApp ? 'You’re using the app. It opens without internet and updates itself when you’re online.'
     : installPrompt ? 'Put Flight deck on your home screen. It opens full screen and works without internet.'
-    : apple ? 'In Safari, tap Share, then Add to Home Screen. The app keeps its own copy of your planner, so sign in once after you open it.'
+    : onApple ? 'In Safari, tap Share, then Add to Home Screen. The app keeps its own copy of your planner, so sign in once after you open it.'
     : /Android/.test(navigator.userAgent) ? 'In Chrome, open the menu and choose Add to home screen, then Install.'
     : 'Open this page on your phone, then go to Settings, Phone app to put it on your home screen.';
 }

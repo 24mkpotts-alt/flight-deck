@@ -90,7 +90,10 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - `sw.js` loads the page from the network first and falls back to its saved copy when offline, on a server error, or after 4 seconds. Pushing a new `index.html` therefore needs no change there.
 - The pinned addresses are listed in `sw.js` too. When a font, Tailwind or `FIREBASE_SDK` version changes in `index.html`, change it there and raise the number in `CACHE`. Do the same when an icon changes.
 - `sw.js` must never handle Firestore or sign-in requests, and only deletes caches starting with `flight-deck-`, because other sites on the same github.io address share that storage.
-- On an iPhone the home screen app has its own storage, separate from Safari, so the user signs in again inside it. Google sign-in there uses a popup and hasn't been tested on a real phone. If it fails, Firebase's redirect sign-in needs the sign-in helper on the same domain as the page.
+- On an iPhone the home screen app has its own storage, separate from Safari, so the user signs in again inside it. Google sign-in there uses a popup and hasn't been tested on a real phone. If it fails, Firebase's redirect sign-in needs the sign-in helper on the same domain as the page. If the Google window closes or gets lost there, the sign-in screen says to try again.
+- The first script adds `.app` to `<html>` only in the iPhone or iPad home screen app (`navigator.standalone`). Touch rules such as no bounce and no double-tap zoom hang off it, so browsers, Android and claude.ai stay as they were.
+- There's no `apple-mobile-web-app-status-bar-style` on purpose. Apple advises leaving it out, and `black-translucent` keeps breaking the layout in iOS 26 and 27.
+- `splash/` holds the picture an iPhone shows while the app opens, one for each screen size in `SPLASH`. For a new iPhone size, add it there and run `node tools/build-splash.js`.
 
 ## Firebase sync
 
