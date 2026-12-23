@@ -22,7 +22,6 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/oxanium@5.3.1/index.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/b612@5.3.1/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/b612@5.3.1/700.css">
-<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
 
 <style>
   /* ---------- Colors. Change these to restyle the whole page. ----------
@@ -34,7 +33,7 @@
     --screen: #FFFFFF; --well: #E9F4F9;      --line: #D3E5ED;
     --ink: #0B2E42;    --muted: #4A6B7C;     --cap: #F7FCFE;
     --danger: #C42B1C;
-    --home: #005A87; --school: #00779C; --shift: #6448BE; --study: #08785C; --bills: #A15800;
+    --home: #005A87; --school: #00779C; --shift: #6448BE; --study: #08785C; --bills: #A15800; --gym: #4F6B00; --nova: #00698C;
     --class: var(--school); --exam: var(--school); /* told apart by shape: a bar and a ringed dot */
     --on: #FFFFFF;
     --frame: #B5D6E4; --hud: #00779C; --glow: rgb(0 130 180 / .42); --sheen: rgb(0 160 215 / .06); --haze: rgb(120 212 250 / .5); --grid: rgb(0 110 155 / .06); --radar: rgb(0 150 205 / .16);
@@ -48,7 +47,7 @@
     --frame: #1F4A5E; --hud: #5FE3FF; --glow: rgb(95 227 255 / .45); --sheen: rgb(95 227 255 / .06); --haze: rgb(40 150 200 / .22); --grid: rgb(95 227 255 / .05); --radar: rgb(95 227 255 / .14);
     --tint: 16%; --tint-alert: 18%;
     --danger: #FF7B6E;
-    --home: #E9EFF2; --school: #4FD8EB; --shift: #F08BE8; --study: #5CE08F; --bills: #FFB52E;
+    --home: #E9EFF2; --school: #4FD8EB; --shift: #F08BE8; --study: #5CE08F; --bills: #FFB52E; --gym: #C9F24B; --nova: #A6EEFF;
     --on: #04101A;
   }
   [data-view="home"], [data-view="settings"] { --c: var(--home); }
@@ -56,7 +55,9 @@
   [data-view="schedule"] { --c: var(--shift); }
   [data-view="map"]      { --c: var(--school); }
   [data-view="focus"]    { --c: var(--study); }
-  [data-view="bills"]    { --c: var(--bills); }
+  [data-view="bills"], [data-view="life"] { --c: var(--bills); }
+  [data-view="work"]     { --c: var(--shift); }
+  [data-view="gym"]      { --c: var(--gym); }
   body { --c-soft: color-mix(in srgb, var(--c) var(--tint), var(--screen)); --danger-soft: color-mix(in srgb, var(--danger) var(--tint-alert), var(--screen)); --bills-soft: color-mix(in srgb, var(--bills) var(--tint-alert), var(--screen)); }
 </style>
 
@@ -117,6 +118,8 @@
 
   @layer utilities { .nums { font-variant-numeric: tabular-nums; } }
 </style>
+<!-- Keep this right below the block above. If it runs before the block has fully arrived, it reads half of it and the page stays unstyled. -->
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
 
 <style>
   [hidden] { display: none !important; }
@@ -293,6 +296,227 @@
   .pay-mode[aria-pressed="false"] { color: var(--muted); }
   .calm *, .calm *::before, .calm *::after { transition: none !important; animation: none !important; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } #boot { display: none !important; } }
+
+  /* ============================================================
+     Wide windows only: the desktop frame, the Overview and its dial.
+     Narrower windows and phones never read anything in this block.
+     ============================================================ */
+  @property --pl { syntax: "<length>"; inherits: false; initial-value: 13px; }
+  @media (min-width: 1024px) {
+    body { overflow-x: hidden; }
+    #app { --pw: clamp(250px, 25vw, 400px); --cw: clamp(320px, 28vw, 400px); --dock: 126px; position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 10px 16px; height: 100dvh; min-height: 540px; max-width: 1760px; padding: 10px 18px 12px; }
+    #app[data-chat="none"]:has(#v-home:not([hidden])) { --dock: 44px; }
+    #app:is([data-chat="dock"], [data-chat="open"]), #app[data-chat="none"]:has(#v-home:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) var(--dock); }
+    #app[data-chat="side"] { grid-template-columns: minmax(0, 1fr) var(--cw); }
+
+    /* Header */
+    #top { z-index: 6; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; height: 44px; color: var(--panel-ink); }
+    #top .brand { font: 700 20px/1 "Oxanium Variable", sans-serif; padding-left: 4px; white-space: nowrap; }
+    #top nav, #top .pair { display: flex; gap: 6px; }
+    #top .tk { position: relative; display: grid; place-items: center; width: 98px; height: 42px; border-radius: 8px; border: 1px solid var(--line); background: var(--cap); color: var(--muted); font-size: 15px; font-weight: 700; }
+    #top .tk.sq { width: 44px; }
+    #top .tk.gap { margin-left: 10px; }
+    #top .tk:hover { color: var(--ink); border-color: var(--frame); }
+    #top .tk > i { position: absolute; top: 5px; width: 26px; height: 3px; border-radius: 2px; }
+    #top .tk.sq > i { top: 3px; width: 18px; }
+    #top .tk[aria-current="page"] { color: var(--ink); border-color: color-mix(in srgb, var(--k) 55%, var(--line)); }
+    #top .tk[aria-current="page"] > i { background: var(--k); box-shadow: 0 0 12px 1px var(--k); }
+    #top .tk .run { font-size: 12px; font-variant-numeric: tabular-nums; }
+    #top .stat { justify-self: end; display: flex; align-items: center; gap: 14px; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #top .stat small { display: block; font-size: 12px; color: var(--panel-muted); }
+    #top .sun { display: grid; place-items: center; width: 40px; height: 42px; border-radius: 8px; }
+    #top .sun:hover { background: var(--cap); }
+    #top .dot { position: absolute; right: 7px; top: 7px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--cap); box-sizing: content-box; width: 6px; height: 6px; background: var(--muted); }
+    #top .dot.on { background: var(--study); }
+    #top .dot.wait { background: var(--bills); }
+
+    /* The page area is the only part that scrolls. */
+    #app > main { container: page / inline-size; display: flex; flex-direction: column; padding: 1px 8px 8px 1px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+    #app > main:has(> #v-home:not([hidden])) { overflow: visible; padding: 0; }
+    #app > main > section { width: 100%; flex: none; }
+    #app > main > p { margin: 0 0 10px; flex: none; }
+    #app > main > section > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #class-back:not([hidden]) + h1#h-school { position: static; width: auto; height: auto; overflow: visible; clip-path: none; padding: 0 6px 10px; font-size: 24px; }
+    #app > main .du { padding: 14px 18px; }
+    #app > main .du.\!p-1\.5 { padding: 6px !important; }
+    @container page (max-width: 819px) {
+      #app > main > section > .grid, #app > main #class-page, #app > main .stack { grid-template-columns: minmax(0, 1fr); }
+      #app > main .lg\:col-span-2 { grid-column: auto; }
+      #app > main .lg\:sticky { position: relative; top: 0; }
+    }
+    #countdown { display: none; }
+
+    /* Overview: four panels around the day. A panel drops its last rows when it gets short. */
+    #app > main > #v-home { flex: 1 1 0; min-height: 0; display: flex; }
+    #deck { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 14px 16px; padding: 0 14px; grid-template: "a m b" minmax(0, 1fr) "c m e" minmax(0, 1fr) / var(--pw) minmax(0, 1fr) var(--pw); perspective: 1500px; line-height: 1.4; }
+    #deck small { display: block; font-size: 13px; color: var(--muted); }
+    #app #deck .p { container-type: size; padding: 10px 16px; background: linear-gradient(180deg, var(--sheen), transparent 150px), color-mix(in srgb, var(--screen) 88%, transparent); transition: opacity .35s, border-color .35s, box-shadow .35s, transform .5s cubic-bezier(.2, .8, .2, 1); }
+    #deck .p[data-p="school"] { grid-area: a; } #deck .p[data-p="gym"] { grid-area: b; } #deck .p[data-p="work"] { grid-area: c; } #deck .p[data-p="life"] { grid-area: e; }
+    #deck .p:is([data-p="school"], [data-p="work"]) { transform: rotateY(8deg); transform-origin: 100% 50%; }
+    #deck .p:is([data-p="gym"], [data-p="life"]) { transform: rotateY(-8deg); transform-origin: 0 50%; }
+    #deck .p:is(:hover, .lit, :focus-within) { transform: none; }
+    #deck .p::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 1; --b: linear-gradient(var(--k) 0 0); background: var(--b) 0 0 / var(--pl) 2px, var(--b) 0 0 / 2px var(--pl), var(--b) 100% 0 / var(--pl) 2px, var(--b) 100% 0 / 2px var(--pl), var(--b) 0 100% / var(--pl) 2px, var(--b) 0 100% / 2px var(--pl), var(--b) 100% 100% / var(--pl) 2px, var(--b) 100% 100% / 2px var(--pl); background-repeat: no-repeat; transition: --pl .35s cubic-bezier(.2, .8, .2, 1); }
+    #deck .p:hover::before { --pl: 24px; }
+    #deck h2 { font: 700 18px/1.4 "Oxanium Variable", sans-serif; display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--k); }
+    #deck h2 button::after { content: ""; position: absolute; inset: 0; }
+    #deck h2 button:focus-visible { outline: none; }
+    #deck h2 button:focus-visible::after { outline: 2px solid var(--k); outline-offset: 2px; border-radius: 6px; }
+    #deck h2 small { margin-left: auto; font: 400 13px/1.3 "B612", system-ui, sans-serif; flex: 0 1 auto; }
+    #deck h2 small.late { color: var(--danger); font-weight: 700; }
+    #deck .p :is(.add, .check) { position: relative; z-index: 1; }
+    #deck .big { font: 700 31px/38px "Oxanium Variable", sans-serif; color: var(--k); font-variant-numeric: tabular-nums; overflow: clip; overflow-clip-margin: 26px; }
+    #deck .big span { display: block; overflow: hidden; text-overflow: ellipsis; }
+    .dark #deck .big { text-shadow: 0 0 22px color-mix(in srgb, var(--k) 45%, transparent); }
+    #deck .p :is(small, .big, .r > span), #deck .p > b { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #deck .p .big { overflow: clip; }
+    #deck .r { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 2px 0; min-height: 35px; }
+    #deck .r1 { margin-top: 7px; }
+    #deck .r > span { flex: 1; }
+    #deck .r > label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; z-index: 1; }
+    #deck .r > b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    #deck .r .check { appearance: none; width: 18px; height: 18px; border: 2px solid var(--muted); border-radius: 4px; cursor: pointer; } #deck .r .check:hover { border-color: var(--k); } #deck .r .check:checked { border-color: var(--k); background: var(--k); }
+    .add { margin-left: auto; flex: none; border-radius: 8px; padding: 0 14px; height: 30px; font-size: 14px; line-height: 1; font-weight: 700; white-space: nowrap; background: var(--k, var(--c)); color: #04101A; border: 1px solid transparent; }
+    .add:hover { opacity: .9; }
+    :root:not(.dark) .add { background: color-mix(in srgb, var(--k, var(--c)) 9%, var(--screen)); color: var(--k, var(--c)); border-color: color-mix(in srgb, var(--k, var(--c)) 45%, var(--screen)); }
+    .title .add { height: 34px; }
+    .days { display: flex; justify-content: space-between; text-align: center; font-size: 12px; line-height: 14px; color: var(--muted); margin: 5px 0 7px; }
+    .days i { display: block; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); margin-top: 3px; }
+    .days .n { border-color: var(--gym); }
+    .days .y { background: var(--gym); border-color: var(--gym); }
+    .days .now { color: var(--ink); font-weight: 700; }
+    #deck .r3 { display: none; }
+    @container (max-height: 172px) { #deck .r2, #deck [data-p="gym"] .r1 { display: none; } }
+    @container (max-height: 134px) { #deck .r1 { display: none; } }
+    @container (min-height: 232px) { #deck .r3 { display: flex; } #deck .p .big { font-size: 40px; line-height: 50px; } #deck .p .r { min-height: 39px; } }
+    @container (min-height: 300px) { #deck .p .big { font-size: 46px; line-height: 60px; } #deck .p .r { min-height: 48px; font-size: 17px; } #deck .p > b { font-size: 17px; } #deck .p small { font-size: 15px; } #deck .p h2 { font-size: 20px; } #deck .days { font-size: 14px; line-height: 17px; margin: 9px 0 12px; } #deck .days i { width: 26px; height: 26px; } }
+
+    /* The day as a dial: midnight at the bottom, noon at the top. */
+    #deck .m { grid-area: m; position: relative; display: grid; place-items: center; container-type: size; min-width: 0; min-height: 0; }
+    #dial { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1; }
+    #dial > svg { width: 100%; height: 100%; overflow: visible; }
+    #dial text { font: 18px "B612", system-ui, sans-serif; fill: var(--muted); text-anchor: middle; }
+    #dial text.ev { fill: var(--ink); }
+    @container (min-height: 470px) { #dial text { font-size: 15.5px; } }
+    @container (min-height: 600px) { #dial text { font-size: 13.5px; } }
+    #dial circle { fill: none; }
+    #dial [data-p] { transition: opacity .35s; stroke: var(--k); }
+    .dark #dial [data-p] { filter: drop-shadow(0 0 5px var(--k)); }
+    #dial .sp { transform-box: fill-box; transform-origin: center; animation: spin 60s linear infinite; }
+    #dial .sp.v { animation-duration: 24s; animation-direction: reverse; }
+    #deck .lead { --D: min(100cqw, 100cqh); position: absolute; top: calc(50% - .257 * var(--D)); left: -16px; width: calc(50% + 16px - .409 * var(--D)); height: 1px; background: linear-gradient(90deg, var(--k), color-mix(in srgb, var(--k) 45%, transparent)); transition: opacity .35s; }
+    #deck .lead::after { content: ""; position: absolute; right: -4px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--k); box-shadow: 0 0 10px var(--k); }
+    #deck .lead.f { left: auto; right: -16px; transform: scaleX(-1); }
+    #deck .lead.w { top: calc(50% + .257 * var(--D)); }
+
+    /* Something NOVA points at stays bright for a moment while the rest dims. */
+    #app .du { transition: opacity .35s, border-color .35s, box-shadow .35s, transform .5s cubic-bezier(.2, .8, .2, 1); }
+    #app .du.lit { border-color: var(--k, var(--c)); box-shadow: 0 0 40px -10px var(--k, var(--c)), inset 0 0 40px -26px var(--k, var(--c)); }
+    #app #deck .p.lit::before { --pl: 44px; }
+    #app.point main section:has(.lit) .du:not(.lit) { opacity: .38; }
+    #app.point #dial [data-p]:not(.lit), #app.point #deck .lead:not(.lit) { opacity: .22; }
+
+    /* NOVA: a dock under the dial, a conversation over the dial, or a column beside a page. Without NOVA it's only the line under the dial. */
+    #nova { z-index: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; color: var(--panel-ink); }
+    #app[data-chat="none"] #nova { justify-content: center; align-items: center; }
+    #app[data-chat="none"] #nova > :not(#nova-last), #app[data-chat="none"]:not(:has(#v-home:not([hidden]))) #nova { display: none; }
+    #nova-last { font-size: 18px; line-height: 25px; max-width: 880px; text-align: center; text-wrap: balance; }
+    #app[data-chat="dock"] #nova { align-items: center; justify-content: flex-end; gap: 7px; }
+    #app[data-chat="dock"] #nova-last { flex: none; height: 50px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+    #app:is([data-chat="open"], [data-chat="side"]) #nova { gap: 10px; padding: 10px 12px 12px 14px; color: var(--ink); }
+    #app[data-chat="open"] #nova { position: absolute; z-index: 2; left: 50%; translate: -50%; top: 64px; bottom: 12px; width: min(680px, calc(100% - 2 * var(--pw) - 96px)); background: linear-gradient(180deg, var(--sheen), transparent 150px), color-mix(in srgb, var(--screen) 94%, transparent); }
+    #app[data-chat="open"] #dial { opacity: .12; }
+    #app[data-chat="open"] #big { visibility: hidden; }
+    #app[data-chat="mini"] #nova { position: absolute; z-index: 2; right: 24px; bottom: 20px; }
+    #app[data-chat="mini"] > main { padding-bottom: 96px; }
+    .n-slot { display: block; border-radius: 50%; }
+    #big { position: absolute; inset: 23%; width: 54%; height: 54%; }
+    #app[data-chat="none"] #big { visibility: hidden; }
+    #n-small { flex: none; width: 60px; height: 60px; }
+    #app[data-chat="mini"] #n-small { width: 68px; height: 68px; border: 1px solid var(--frame); background: var(--screen); }
+    #app[data-chat="mini"] #n-small:hover { border-color: var(--hud); }
+    #orb { display: block; position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; transition: opacity .4s; }
+    #app:is([data-nova="off"], [data-nova="setup"]) #orb { opacity: .42; }
+    #app[data-nova="think"] #dial .sp { animation-duration: 8s; }
+    #app[data-nova="think"] #dial .sp.v { animation-duration: 3s; }
+    #app:is([data-nova="off"], [data-nova="setup"]) #dial .sp { animation-play-state: paused; }
+    .n-top { display: flex; align-items: center; gap: 12px; flex: none; max-width: 100%; }
+    .n-who { display: flex; gap: 10px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--muted); }
+    #app[data-chat="dock"] .n-who { color: var(--panel-muted); }
+    .n-who b { color: color-mix(in srgb, var(--hud) 90%, var(--panel-ink)); }
+    #n-you { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60ch; }
+    #app:is([data-chat="open"], [data-chat="side"]) .n-who { flex: 1; flex-direction: column; gap: 0; }
+    #app:is([data-chat="open"], [data-chat="side"]) .n-who b { font: 700 18px/22px "Oxanium Variable", sans-serif; }
+    #app:is([data-chat="open"], [data-chat="side"]) :is(#n-you, #nova-last, #n-more), #app[data-chat="dock"] :is(#n-small, #n-clear, #n-fold, #n-log),
+      #app[data-chat="mini"] :is(#n-you, .n-who, #n-clear, #n-fold, #n-log, #nova-last, .n-io, .n-off), #app:is([data-nova="off"], [data-nova="setup"]) .n-io { display: none; }
+    #n-log { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 4px 8px 4px 0; font-size: 16px; line-height: 1.5; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; border-radius: 6px; }
+    #n-log > :first-child { margin-top: auto; }
+    #n-log > * { flex: none; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #n-log > .n-hero { flex: 1 1 0; min-height: 0; display: grid; place-items: center; container-type: size; }
+    #n-hero { width: min(230px, 82cqw, 96cqh); aspect-ratio: 1; }
+    #app:is([data-chat="open"], [data-chat="side"]) #nova:has(#n-hero) #n-small { display: none; }
+    #n-log > .n-me { align-self: flex-end; max-width: 86%; border-radius: 14px 14px 4px 14px; padding: 8px 14px; background: color-mix(in srgb, var(--hud) 15%, var(--screen)); border: 1px solid color-mix(in srgb, var(--hud) 34%, var(--screen)); }
+    #n-log > .n-it { padding-right: 8%; }
+    #n-log > .n-note { font-size: 14px; color: var(--muted); }
+    .n-wait { display: inline-flex; gap: 6px; height: 25px; align-items: center; }
+    .n-wait i { width: 7px; height: 7px; border-radius: 50%; background: var(--hud); animation: n-dots 1.1s ease-in-out infinite; }
+    .n-wait i:nth-child(2) { animation-delay: .15s; } .n-wait i:nth-child(3) { animation-delay: .3s; }
+    @keyframes n-dots { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+    .n-io { display: flex; gap: 8px; flex: none; min-width: 0; max-width: 100%; }
+    #app:is([data-chat="open"], [data-chat="side"]) .n-io { flex-direction: column-reverse; }
+    #n-ask { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 4px; border: 1px solid var(--muted); border-radius: 22px; background: var(--screen); padding: 3px; }
+    #n-ask:focus-within { border-color: var(--hud); box-shadow: 0 0 0 1px var(--hud); }
+    #app[data-chat="dock"] .n-io { height: 44px; align-items: flex-end; }
+    #app[data-chat="dock"] #n-ask { position: relative; z-index: 1; flex: 0 1 400px; min-width: 300px; }
+    #n-q { flex: 1; min-width: 0; field-sizing: content; min-height: 36px; max-height: 102px; scrollbar-width: thin; resize: none; border: 0; background: none; color: var(--ink); outline: 0; padding: 7px 6px 7px 13px; font-size: 16px; line-height: 22px; }
+    #app[data-chat="dock"] #nova.tall :is(.n-top, #nova-last) { visibility: hidden; } /* a long message grows over that line */
+    #n-q::placeholder { color: var(--muted); opacity: 1; }
+    #n-send, #n-again { height: 36px; border-radius: 18px; background: var(--hud); color: var(--on); font-weight: 700; padding: 0 16px; white-space: nowrap; }
+    #n-send:hover, #n-again:hover { opacity: .9; }
+    #n-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    #app[data-chat="dock"] #n-chips { flex-wrap: nowrap; }
+    .n-ib, #n-chips button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--frame); background: var(--cap); color: var(--ink); font-size: 14px; white-space: nowrap; }
+    #n-chips button:disabled { opacity: .55; }
+    #app[data-chat="dock"] .n-io :is(#n-chips button, .n-ib) { min-height: 44px; border-radius: 22px; }
+    .n-top .n-ib { padding: 0; width: 38px; border-radius: 8px; }
+    .n-go { display: flex; align-items: center; height: 34px; margin-top: 8px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--frame); background: var(--cap); font-size: 14px; }
+    :is(.n-ib, #n-chips button:enabled, .n-go):hover { border-color: var(--hud); }
+    .n-off { display: none; align-items: center; gap: 14px; min-height: 44px; }
+    #app:is([data-nova="off"], [data-nova="setup"]):not([data-chat="mini"]) .n-off { display: flex; }
+    #app:is([data-chat="open"], [data-chat="side"]) .n-off { flex-direction: column; align-items: stretch; gap: 10px; }
+    #n-again { height: 42px; border-radius: 21px; padding: 0 18px; }
+    #n-said { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #set-nova ul { list-style: disc; padding-left: 1.1rem; }
+
+    /* Charts on the Work and Gym pages */
+    .weekbars { display: grid; grid-template-columns: 34px 1fr; gap: 7px 10px; align-items: center; font-size: 13px; color: var(--muted); margin: 8px 0 10px; }
+    .weekbars .now { color: var(--ink); font-weight: 700; }
+    .weekbars div { position: relative; height: 18px; border-radius: 4px; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 16.666%), var(--well); }
+    .weekbars div i { position: absolute; top: 3px; bottom: 3px; min-width: 3px; border-radius: 3px; background: var(--c); }
+    .cols { display: flex; align-items: stretch; gap: 14px; height: 160px; padding-top: 8px; text-align: center; font-size: 13px; color: var(--muted); }
+    .cols span { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
+    .cols i { display: block; height: var(--h); background: linear-gradient(180deg, var(--c), color-mix(in srgb, var(--c) 35%, var(--screen))); opacity: .5; border-radius: 3px 3px 0 0; }
+    .cols span:last-child i { opacity: 1; }
+    .cols b { color: var(--ink); }
+    .kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; border-top: 1px solid var(--line); }
+    /* Cards: corners in the page's color, unticked boxes as outlines, and the dial's dotted ring stops above the line under it. */
+    :is([data-view="school"], [data-view="work"], [data-view="gym"], [data-view="life"]) .du::before { --b: linear-gradient(var(--c) 0 0); }
+    :is(#app > main, #dlg) .check:not(:checked) { appearance: none; border: 2px solid var(--muted); border-radius: 4px; }
+    :is(#app > main, #dlg) .check:not(:checked):hover { border-color: var(--k, var(--c)); }
+    #app > main .gauge .ring { clip-path: inset(-10px -10px 0) view-box; }
+
+    #toast { bottom: 24px; }
+    #app:has(#v-home:not([hidden])) ~ #toast { bottom: 150px; }
+
+    .enter #deck .lead { animation: lead-in .5s ease-out .5s backwards; }
+    .enter #dial > svg { animation: rings-in .9s cubic-bezier(.2, .8, .2, 1) backwards; }
+    @keyframes lead-in { from { width: 0; } }
+  }
+  @media (min-width: 1024px) and (max-width: 1199.98px) {
+    #top .tk { width: 82px; font-size: 14px; } #top .tk.sq { width: 42px; } #top .tk.gap { margin-left: 4px; } #top .wx { display: none; } #app[data-chat="dock"] #n-chips button:nth-child(3) { display: none; }
+  }
+  @media (min-width: 1400px) { #deck { perspective: 2600px; } }
+  @media (min-width: 1500px) { #app { --dock: 134px; } #nova-last { font-size: 19px; line-height: 27px; max-width: 980px; } #app[data-chat="dock"] #nova-last { height: 54px; } #app[data-chat="dock"] #n-ask { flex-basis: 480px; } }
+  @media (min-width: 1024px) and (max-height: 539.98px) { #app { min-height: 0; } #app > main:has(> #v-home:not([hidden])) { overflow: auto; } #app > main > #v-home { flex-basis: 340px; flex-shrink: 0; } }
 </style>
 </head>
 
@@ -338,10 +562,15 @@
     <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.500a4.500 4.500 0 0 1-.4-9A6 6 0 0 1 18 11a3.800 3.800 0 0 1-.5 7.500z"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.500"/><circle cx="9" cy="17" r="2.500"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-9 9M17 14v5H5V7h5"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 2.8V6M16 2.8V6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.8h5"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5h16v10.5h-8.5L7 20v-4H4Z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 10.5v5.5M13.8 10.5v5.5"/></symbol>
   </defs>
 </svg>
 
-<div id="app" class="mx-auto max-w-7xl pl-[max(.625rem,env(safe-area-inset-left))] pr-[max(.625rem,env(safe-area-inset-right))] lg:flex lg:gap-6 lg:px-6 lg:py-7">
+<div id="app" class="mx-auto max-w-7xl pl-[max(.625rem,env(safe-area-inset-left))] pr-[max(.625rem,env(safe-area-inset-right))]" data-chat="none">
 
   <header class="flex items-center justify-between px-1.5 pt-[max(.5rem,env(safe-area-inset-top))] text-panel-ink lg:hidden">
     <span class="display text-lg font-bold">Flight deck</span>
@@ -352,37 +581,55 @@
     </span>
   </header>
 
-  <div class="contents lg:flex lg:w-44 lg:shrink-0 lg:flex-col">
-    <p class="display hidden text-xl font-bold text-panel-ink lg:mb-6 lg:mt-1.5 lg:block">Flight deck</p>
-    <nav aria-label="Sections" id="tabs" class="fixed inset-x-0 bottom-0 z-20 flex gap-1.5 bg-panel pl-[max(.5rem,env(safe-area-inset-left))] pr-[max(.5rem,env(safe-area-inset-right))] pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex-col lg:p-0">
+  <!-- Wide windows: this header takes the place of the one above and of the tabs. -->
+  <header id="top" class="hidden">
+    <b class="brand">Flight deck</b>
+    <nav aria-label="Sections">
+      <button class="tk" style="--k:var(--home)" data-go="home"><i></i>Overview</button>
+      <button class="tk" style="--k:var(--school)" data-go="school"><i></i>School</button>
+      <button class="tk" style="--k:var(--shift)" data-go="work"><i></i>Work</button>
+      <button class="tk" style="--k:var(--gym)" data-go="gym"><i></i>Gym</button>
+      <button class="tk" style="--k:var(--bills)" data-go="life"><i></i>Life</button>
+      <button class="tk sq gap" style="--k:var(--hud)" data-go="schedule" aria-label="Schedule" title="Schedule"><i></i><svg class="ico size-5"><use href="#i-cal"/></svg></button>
+      <button class="tk sq" style="--k:var(--hud)" data-go="map" data-map-link aria-label="Campus map" title="Campus map"><i></i><svg class="ico size-5"><use href="#i-pin"/></svg></button>
+      <button class="tk sq" style="--k:var(--hud)" data-go="focus" id="top-focus" aria-label="Focus timer" title="Focus timer"><i></i><svg class="ico size-5"><use href="#i-timer"/></svg></button>
+    </nav>
+    <div class="stat">
+      <span><b id="top-clock"></b><small id="top-date"></small></span>
+      <span class="wx" id="top-wx" hidden></span>
+      <span class="pair">
+        <button class="tk sq" style="--k:var(--hud)" data-go="settings" id="top-set"><i></i><svg class="ico size-5"><use href="#i-settings"/></svg><span class="dot" id="top-dot" hidden></span></button>
+        <button class="sun" data-act="theme" data-theme-btn><svg class="ico size-5"><use href="#i-sun"/></svg></button>
+      </span>
+    </div>
+  </header>
+
+  <div class="contents lg:hidden">
+    <nav aria-label="Sections" id="tabs" class="fixed inset-x-0 bottom-0 z-20 flex gap-1.5 bg-panel pl-[max(.5rem,env(safe-area-inset-left))] pr-[max(.5rem,env(safe-area-inset-right))] pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">
       <button class="key" style="--lamp:var(--home)" data-go="home"><span class="lamp"></span>Overview</button>
       <button class="key" style="--lamp:var(--school)" data-go="school"><span class="lamp"></span>School</button>
       <button class="key" style="--lamp:var(--shift)" data-go="schedule"><span class="lamp"></span>Schedule</button>
-      <button class="key hidden lg:flex" style="--lamp:var(--hud)" data-go="map" data-map-link><span class="lamp"></span>Campus map</button>
       <button class="key" style="--lamp:var(--study)" data-go="focus"><span class="lamp"></span><span id="focus-tab"></span></button>
       <button class="key" style="--lamp:var(--bills)" data-go="bills"><span class="lamp"></span>Money</button>
-      <button class="key hidden lg:flex" style="--lamp:var(--home)" data-go="settings"><span class="lamp"></span>Settings</button>
     </nav>
-    <div class="hidden text-panel-ink lg:mt-8 lg:flex lg:flex-col lg:items-start">
-      <button class="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:underline" data-go="settings" data-sync-btn hidden><svg class="ico size-5 shrink-0"><use href="#i-cloud"/></svg><span data-sync-label></span></button>
-      <button class="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:underline" data-act="theme" data-theme-btn><svg class="ico size-5 shrink-0"><use href="#i-moon"/></svg><span data-theme-label></span></button>
-    </div>
   </div>
 
-  <main class="min-w-0 flex-1 pb-32 lg:pb-4">
+  <main class="min-w-0 flex-1 pb-32">
     <p id="storage-warning" hidden class="my-3 rounded-lg bg-danger-soft px-4 py-3 text-danger">This browser isn’t letting the page save. Anything you add will be gone when you close it, so export a backup first, or open the file in a normal (not private) window.</p>
 
     <p id="sync-note" role="status" hidden class="my-3 rounded-lg bg-bills-soft px-4 py-3 text-bills lg:mt-0"></p>
 
     <!-- OVERVIEW -->
     <section id="v-home" aria-labelledby="h-home">
-      <div class="px-1.5 pb-4 pt-2 text-panel-ink lg:pt-0">
-        <h1 id="h-home" class="text-2xl font-bold lg:text-3xl"></h1>
+      <div id="deck" class="hidden"></div>
+      <div class="px-1.5 pb-4 pt-2 text-panel-ink lg:hidden">
+        <h1 id="h-home" class="text-2xl font-bold"></h1>
         <p id="home-summary" class="mt-1.5 max-w-3xl leading-relaxed text-panel-muted"></p>
       </div>
-      <div class="grid gap-3 lg:grid-cols-2 lg:gap-4">
-        <div class="du relative lg:col-span-2">
-          <div id="countdown" class="lg:absolute lg:left-6 lg:top-6 lg:max-w-md"></div>
+      <div class="grid gap-3 lg:hidden">
+        <div class="du relative" id="card-flight" data-card="due">
+          <h2 class="title hidden lg:flex">Next 10 days</h2>
+          <div id="countdown"></div>
           <div id="flight" class="mt-3 lg:mt-0"></div>
           <p class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
             <span class="flex items-center gap-2"><i class="mk" style="--k:var(--school)"></i>Assignment</span>
@@ -394,8 +641,8 @@
             <span class="flex items-center gap-2"><i class="mk done" style="--k:var(--muted)"></i>Done or paid</span>
           </p>
         </div>
-        <div class="contents lg:flex lg:flex-col lg:gap-4">
-        <div class="du">
+        <div class="contents">
+        <div class="du" id="card-cal">
           <div class="flex items-center justify-between">
             <h2 id="cal-title" class="title" aria-live="polite"></h2>
             <div class="-mr-2 flex items-center">
@@ -409,9 +656,9 @@
           </div>
           <div id="cal-grid" class="mt-1.5 grid grid-cols-7 gap-1"></div>
         </div>
-        <div id="home-tasks" class="du order-2 lg:order-none"></div>
+        <div id="home-tasks" class="du order-2"></div>
         </div>
-        <div id="home-agenda" class="du order-1 lg:order-none lg:self-start"></div>
+        <div id="home-agenda" class="du order-1"></div>
       </div>
     </section>
 
@@ -421,8 +668,8 @@
       <h1 id="h-school" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink [overflow-wrap:anywhere] lg:pt-0 lg:text-3xl">School</h1>
       <div id="class-page" class="grid items-start gap-3 lg:grid-cols-2 lg:gap-4" hidden></div>
       <div id="school-main" class="grid items-start gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-4">
-        <div class="min-w-0 space-y-3 lg:space-y-4">
-        <div class="du">
+        <div class="min-w-0 space-y-3 lg:space-y-4" id="school-left">
+        <div class="du" id="card-classes">
           <div class="flex items-center justify-between gap-3"><h2 class="title">Classes</h2>
             <button class="btn-line" data-act="add-class"><svg class="ico size-5"><use href="#i-plus"/></svg>Add class</button></div>
           <div id="class-list" class="mt-1"></div>
@@ -441,7 +688,8 @@
           <div id="school-list" class="mt-3"></div>
         </div>
         </div>
-        <div class="du" id="gpa-card">
+        <div class="hidden min-w-0 space-y-4 lg:block" id="school-right"></div>
+        <div class="du" id="gpa-card" data-card="gpa">
           <div class="flex items-center justify-between gap-3">
             <h2 class="title">GPA</h2>
             <button id="what-if" class="quiet" data-act="what-if" aria-pressed="false">Try what-if grades</button>
@@ -532,8 +780,8 @@
     <section id="v-map" aria-labelledby="h-map" hidden>
       <h1 id="h-map" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink lg:pt-0 lg:text-3xl">Campus map</h1>
       <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] lg:gap-4">
-        <div class="du !p-1.5 lg:sticky lg:top-7">
-          <div id="map-box" class="relative h-[54dvh] min-h-80 overflow-hidden rounded bg-well lg:h-[calc(100dvh-7.5rem)]">
+        <div class="du !p-1.5 lg:sticky lg:top-0">
+          <div id="map-box" class="relative h-[54dvh] min-h-80 overflow-hidden rounded bg-well lg:h-[calc(100dvh-8.5rem)]">
             <canvas id="map-canvas" tabindex="0" class="absolute inset-0 size-full cursor-grab touch-none active:cursor-grabbing" role="img" aria-label="3D map of campus. Arrow keys move it, plus and minus zoom, and Shift with the arrow keys turns it. Every walk is also listed as text on this page."></canvas>
             <div id="map-labels" class="pointer-events-none absolute inset-0 isolate overflow-hidden" aria-hidden="true"></div>
             <div id="map-buttons" class="absolute right-2 top-2 flex flex-col gap-1.5" hidden>
@@ -685,13 +933,50 @@
       </div>
     </section>
 
+    <!-- WORK, GYM and LIFE: wide windows only. Cards from Overview and Money move in here while the window is wide. -->
+    <section id="v-work" aria-labelledby="h-work" hidden>
+      <h1 id="h-work">Work</h1>
+      <div class="grid items-start gap-4 lg:grid-cols-2" id="work-page">
+        <div class="du" data-card="pay" id="work-period"></div>
+        <div class="du" data-card="shifts" id="work-shifts"></div>
+      </div>
+    </section>
+    <section id="v-gym" aria-labelledby="h-gym" hidden>
+      <h1 id="h-gym">Gym</h1>
+      <div class="grid items-start gap-4 lg:grid-cols-2">
+        <div class="du" data-card="gymweek">
+          <h2 class="title">This week<button class="add" data-act="gym-goal" id="gym-goal"></button></h2>
+          <div id="gym-gauge"></div>
+          <div id="gym-week"></div>
+        </div>
+        <div class="du" data-card="gymlist">
+          <h2 class="title">Workouts<button class="add" data-act="add-workout">+ Workout</button></h2>
+          <div id="gym-list"></div>
+        </div>
+        <div class="du lg:col-span-2">
+          <h2 class="title">Last 8 weeks</h2>
+          <div id="gym-weeks"></div>
+        </div>
+      </div>
+    </section>
+    <section id="v-life" aria-labelledby="h-life" hidden>
+      <h1 id="h-life">Life</h1>
+      <div class="grid items-start gap-4 lg:grid-cols-2">
+        <div class="min-w-0 space-y-4" id="life-a"><div class="du" data-card="todo" id="life-tasks"></div></div>
+        <div class="min-w-0 space-y-4" id="life-b"></div>
+      </div>
+    </section>
+
     <!-- SETTINGS -->
     <section id="v-settings" aria-labelledby="h-settings" hidden>
       <h1 id="h-settings" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink lg:pt-0 lg:text-3xl">Settings</h1>
       <div class="grid items-start gap-3 lg:grid-cols-2 lg:gap-4">
-        <div class="du">
-          <h2 class="title">Account and sync</h2>
-          <div id="set-account"></div>
+        <div class="grid gap-3 lg:gap-4">
+          <div class="du">
+            <h2 class="title">Account and sync</h2>
+            <div id="set-account"></div>
+          </div>
+          <div class="du" id="set-nova" hidden></div>
         </div>
         <div class="du">
           <h2 class="title">Look and motion</h2>
@@ -734,6 +1019,25 @@
       </div>
     </section>
   </main>
+
+  <aside id="nova" class="hidden" aria-label="Today in one line">
+    <div class="n-top">
+      <button type="button" id="n-small" class="n-slot" data-act="nova-open" aria-label="Open chat with NOVA" title="Open chat with NOVA"></button>
+      <p class="n-who"><b>NOVA</b><span id="n-state"></span><span id="n-you"></span></p>
+      <button type="button" id="n-clear" class="n-ib" data-act="nova-clear" aria-label="Clear chat" title="Clear chat"><svg class="ico size-5"><use href="#i-trash"/></svg></button>
+      <button type="button" id="n-fold" class="n-ib" data-act="nova-fold" aria-label="Close chat" title="Close chat"><svg class="ico size-5"><use href="#i-x"/></svg></button>
+    </div>
+    <p id="nova-last"></p>
+    <div id="n-log" role="log" aria-live="off" aria-label="Conversation with NOVA" tabindex="0"></div>
+    <div class="n-io">
+      <form id="n-ask"><textarea id="n-q" rows="1" maxlength="2000" autocomplete="off" aria-label="Message to NOVA" placeholder="Message NOVA"></textarea><button id="n-send">Send</button></form>
+      <div id="n-chips"></div>
+      <button type="button" id="n-more" class="n-ib" data-act="nova-open"><svg class="ico size-5"><use href="#i-chat"/></svg>Open chat</button>
+    </div>
+    <div class="n-off"><span id="n-why"></span><button type="button" id="n-again" data-act="nova-again"></button></div>
+  </aside>
+  <p id="n-said" class="hidden" role="status"></p>
+  <canvas id="orb" class="hidden" aria-hidden="true"></canvas>
 </div>
 
 <dialog id="dlg" class="m-auto max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-md border border-[var(--frame)] bg-sheet p-5 text-ink" aria-labelledby="dlg-title"></dialog>
@@ -783,9 +1087,13 @@ function when(s) {
 const GRADES = { 'A+': 4, 'A': 4, 'A-': 3.7, 'B+': 3.3, 'B': 3, 'B-': 2.7, 'C+': 2.3, 'C': 2, 'C-': 1.7, 'D+': 1.3, 'D': 1, 'D-': 0.7, 'F': 0 };
 const canParse = (u) => { try { new URL(u); return true; } catch (e) { return false; } };
 const isLink = (u) => typeof u === 'string' && /^https:\/\/[^\s/]+/.test(u) && canParse(u);
-const VIEWS = ['home', 'school', 'schedule', 'map', 'focus', 'bills', 'settings'];
+const VIEWS = ['home', 'school', 'work', 'gym', 'life', 'schedule', 'map', 'focus', 'bills', 'settings'];
+/* From 1024 px wide the page has its own frame, with Work, Gym and Life instead of Money. */
+const WIDE = matchMedia('(min-width: 1024px)');
+const NARROW = { work: 'bills', gym: 'home', life: 'home' };
+const viewFor = (v) => (WIDE.matches ? { bills: 'life' } : NARROW)[v] || v;
 /* Belongs to this device or this sign-in, so it stays out of backups and sync. */
-const DEVICE = ['view', 'timer', 'base', 'account', 'signedIn', 'askSignIn', 'guest', 'motion', 'startup'];
+const DEVICE = ['view', 'timer', 'base', 'base2', 'account', 'signedIn', 'askSignIn', 'guest', 'motion', 'startup', 'nova', 'chatShut'];
 const keepDevice = (to, from) => { for (const k of DEVICE) to[k] = from[k]; return to; };
 const PRIORITY = { high: 0, medium: 1, low: 2 };
 const LENGTH = { focus: 25 * 60, break: 5 * 60 };
@@ -814,17 +1122,21 @@ function clean(raw) {
   const id = (v) => { let i = typeof v === 'string' && /^[\w-]{1,40}$/.test(v) && !seen.has(v) ? v : uid(); seen.add(i); return i; };
   const t = raw.timer && typeof raw.timer === 'object' ? raw.timer : {};
   const mode = t.mode === 'break' ? 'break' : 'focus';
+  const hashes = (v) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([, h]) => typeof h === 'string'));
+  const size = (v, max) => (+v > 0 && +v <= max ? Math.round(+v * 100) / 100 : undefined);
 
   return {
     theme: raw.theme === 'dark' || raw.theme === 'light' ? raw.theme : null,
     view: VIEWS.includes(raw.view) ? raw.view : 'home',
     lastExport: isDate(raw.lastExport) ? raw.lastExport : null,
-    base: Object.fromEntries(Object.entries(raw.base && typeof raw.base === 'object' ? raw.base : {}).filter(([, v]) => typeof v === 'string')),
+    base: hashes(raw.base), base2: hashes(raw.base2),
     account: typeof raw.account === 'string' && /^[\w:.-]+\/[\w-]+$/.test(raw.account) ? raw.account : null, /* whose planner `base` describes */
     signedIn: raw.signedIn === true,
     askSignIn: raw.askSignIn === true, /* sign in again for every new tab */
     guest: raw.guest === true,         /* chose to use the planner without an account */
     motion: raw.motion !== false, startup: raw.startup !== false,
+    nova: raw.nova === true,           /* the chat is turned on for this computer */
+    chatShut: raw.chatShut === true,   /* its column is closed */
     assignments: list(raw.assignments).filter((a) => text(a.title) && isDate(a.due))
       .map((a) => ({ id: id(a.id), title: text(a.title), course: text(a.course, 80), due: a.due, time: isTime(a.time) ? a.time : null, done: a.done === true,
         exam: a.exam === true || undefined, room: text(a.room, 60) || undefined, study: +a.study > 0 && +a.study <= 200 ? +a.study : undefined, canvasId: text(a.canvasId) || null, link: isLink(a.link) ? a.link : null })),
@@ -835,6 +1147,10 @@ function clean(raw) {
     prior: { gpa: amount(pr.gpa, 4.33), credits: amount(pr.credits, 999) },
     goal: goal.gpa || goal.credits ? goal : undefined,
     campus: Object.values(campus).some(Boolean) ? campus : undefined, /* the campus map's settings */
+    /* The weekly workout goal. Clearing it leaves 0, so a save without one can only come from an older copy of this page. */
+    gym: raw.gym && typeof raw.gym === 'object' && raw.gym.goal >= 0 && raw.gym.goal <= 14 ? { goal: Math.round(raw.gym.goal) } : undefined,
+    workouts: list(raw.workouts).filter((w) => text(w.name) && isDate(w.date))
+      .map((w) => ({ id: id(w.id), name: text(w.name, 80), date: w.date, time: isTime(w.time) ? w.time : undefined, mins: size(w.mins, 1440), miles: size(w.miles, 999), done: w.done === true })),
     pay: { mode: py.mode === 'salary' ? 'salary' : 'hourly', rate: amount(py.rate, 10000), hours: amount(py.hours, 400), ot: amount(py.ot, 400), salary: amount(py.salary, 1e8),
       freq: ['weekly', 'biweekly', 'semimonthly', 'monthly'].includes(py.freq) ? py.freq : 'biweekly', status: ['single', 'mfj', 'hoh'].includes(py.status) ? py.status : 'single',
       st: ['IN', 'OH', 'none', 'other'].includes(py.st) ? py.st : 'IN', stRate: amount(py.stRate, 20), local: amount(py.local, 10), pretax: amount(py.pretax, 1e6), start: isDate(py.start) ? py.start : undefined },
@@ -873,11 +1189,22 @@ function load() {
   let text = null;
   try { text = localStorage.getItem(KEY); } catch (e) { return clean(null); }
   if (!text) return clean(null);
-  try { return clean(JSON.parse(text)); }
+  try { return clean(withGym(JSON.parse(text))); }
   catch (e) {
     try { localStorage.setItem(KEY + '-unreadable', text); } catch (e2) {}
     return clean(null);
   }
+}
+
+/* A copy of this page from before workouts existed drops them when it saves. They're kept a second time
+   under their own key and put back when the main save has no list of them at all. */
+function withGym(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw.workouts)) return raw;
+  try {
+    const g = JSON.parse(localStorage.getItem(KEY + '-gym'));
+    if (g && Array.isArray(g.workouts) && (!g.account || g.account === raw.account)) return { ...raw, workouts: g.workouts, gym: raw.gym || g.gym, base2: g.account ? g.base2 : {} };
+  } catch (e) {}
+  return raw;
 }
 
 function save() { store_local(); schedulePush(); }
@@ -885,10 +1212,16 @@ let erased = false; /* set while this device is being erased, so nothing is writ
 function store_local() {
   if (erased) return;
   let ok = true;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { ok = false; }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    const { account, workouts, gym, base2 } = state;
+    if (workouts.length || gym || Object.keys(base2).length || localStorage.getItem(KEY + '-gym')) localStorage.setItem(KEY + '-gym', JSON.stringify({ account, workouts, gym, base2 }));
+  } catch (e) { ok = false; }
   $('#storage-warning').hidden = ok || syncState === 'on' || syncState === 'loading';
 }
 const commit = () => { save(); render(); };
+/* NOVA's conversation is planner data too: it goes when the planner goes. */
+function forgetChat() { try { localStorage.removeItem(KEY + '-chat'); } catch (e) {} dropChat(); }
 
 /* ============================================================
    Sync. Each item is also kept in a private store that follows you
@@ -899,7 +1232,11 @@ const commit = () => { save(); render(); };
    state.base remembers what was last in step, so a change here, a
    change on another device and a deletion can be told apart.
    ============================================================ */
-const LISTS = ['assignments', 'courses', 'semesters', 'tasks', 'bills', 'blocks'];
+const LISTS = ['assignments', 'courses', 'semesters', 'tasks', 'bills', 'blocks', 'workouts'];
+/* Workouts have a record of their own. An older copy of this page deletes whatever `base` lists that it
+   doesn't know, so workouts must never appear there. */
+const baseOf = (id) => (id.startsWith('workouts.') ? state.base2 : state.base);
+const baseIds = () => [...Object.keys(state.base), ...Object.keys(state.base2)];
 const published = !!(window.claude && window.claude.use);
 /* The web config from Firebase: Project settings, Your apps. It isn't a secret; firestore.rules is
    what keeps your data private. While this is null, the page has no sign-in and doesn't sync. */
@@ -925,7 +1262,7 @@ function hash(v) {
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (b >>> 0).toString(36) + (a >>> 0).toString(36);
 }
-const settingsOf = ({ remind, prior, pay, goal, campus }) => ({ remind, prior, pay, goal, campus });
+const settingsOf = ({ remind, prior, pay, goal, campus, gym }) => ({ remind, prior, pay, goal, campus, gym });
 function localDocs() {
   const docs = new Map([['settings', settingsOf(state)]]);
   for (const l of LISTS) for (const x of state[l]) docs.set(`${l}.${x.id}`, x);
@@ -939,11 +1276,11 @@ function merge(snap) {
   const mine = localDocs(), theirs = new Map(snap.docs.map((d) => [d.id, d.data()]));
   let changed = false;
   /* "settings" is never deleted, so if it's gone the whole store was emptied. Upload again rather than delete everything here. */
-  if (cloud && state.base.settings && !theirs.has('settings') && !busy.size) state.base = {};
-  for (const id of new Set([...mine.keys(), ...theirs.keys(), ...Object.keys(state.base)])) {
+  if (cloud && state.base.settings && !theirs.has('settings') && !busy.size) { state.base = {}; state.base2 = {}; }
+  for (const id of new Set([...mine.keys(), ...theirs.keys(), ...baseIds()])) {
     if (busy.has(id)) { snapWhileBusy = true; continue; }
-    const l = mine.has(id) ? hash(mine.get(id)) : undefined, r = theirs.has(id) ? hash(theirs.get(id)) : undefined, b = state.base[id];
-    if (l === r) { if (l === undefined) delete state.base[id]; else state.base[id] = l; continue; }
+    const l = mine.has(id) ? hash(mine.get(id)) : undefined, r = theirs.has(id) ? hash(theirs.get(id)) : undefined, b = baseOf(id)[id];
+    if (l === r) { if (l === undefined) delete baseOf(id)[id]; else baseOf(id)[id] = l; continue; }
     if (b === undefined ? r === undefined : l !== b) continue; /* new or edited here: keep it */
     if (b === undefined && id === 'settings' && r === blankSettings()) continue; /* a device with nothing filled in signed in first: keep what's here */
     changed = take(id, theirs.get(id)) || changed;
@@ -954,19 +1291,21 @@ function take(id, data) {
   if (id === 'settings') {
     if (!data) return false;
     const c = clean(data);
+    state.base[id] = hash(settingsOf(c));
+    if (!c.gym) c.gym = state.gym; /* saved by an older copy of this page: keep the workout goal, and upload it again */
     Object.assign(state, settingsOf(c));
-    state.base[id] = hash(settingsOf(state));
     return true;
   }
   const [list, itemId] = id.split('.');
   if (!LISTS.includes(list)) return false;
   const i = state[list].findIndex((x) => x.id === itemId);
-  if (!data) { delete state.base[id]; if (i >= 0) state[list].splice(i, 1); return i >= 0; }
+  const base = baseOf(id);
+  if (!data) { delete base[id]; if (i >= 0) state[list].splice(i, 1); return i >= 0; }
   const item = clean({ [list]: [{ ...data, id: itemId }] })[list][0];
   if (!item) return false;
-  state.base[id] = hash(item);
+  base[id] = hash(item);
   if (i < 0) { state[list].push(item); state[list].sort((a, b) => (a.id < b.id ? -1 : 1)); return true; }
-  const same = hash(state[list][i]) === state.base[id];
+  const same = hash(state[list][i]) === base[id];
   Object.assign(state[list][i], item); /* keep the same object, in case its form is open */
   return !same;
 }
@@ -975,8 +1314,8 @@ function schedulePush(ms = 500) { if (syncState !== 'on') return; clearTimeout(p
 async function push() {
   if (syncState !== 'on' || busy.size) return;
   const mine = localDocs(), jobs = [];
-  for (const [id, doc] of mine) if (hash(doc) !== state.base[id]) jobs.push([id, JSON.parse(JSON.stringify(doc))]);
-  for (const id of Object.keys(state.base)) if (!mine.has(id)) jobs.push([id, null]);
+  for (const [id, doc] of mine) if (hash(doc) !== baseOf(id)[id]) jobs.push([id, JSON.parse(JSON.stringify(doc))]);
+  for (const id of baseIds()) if (!mine.has(id)) jobs.push([id, null]);
   if (!jobs.length) return;
   jobs.forEach(([id]) => busy.add(id));
   let failed = null;
@@ -986,7 +1325,7 @@ async function push() {
       try {
         if (!failed) {
           if (doc) await store.doc(id).set(doc); else await store.doc(id).delete();
-          if (doc) state.base[id] = hash(doc); else delete state.base[id];
+          if (doc) baseOf(id)[id] = hash(doc); else delete baseOf(id)[id];
         }
       } catch (e) { failed = e; }
       busy.delete(id);
@@ -1066,10 +1405,10 @@ function connect(u) {
     state.signedIn = false; syncState = 'off'; store_local(); render();
     openDialogAgain('This planner belongs to another account', `<p class="[overflow-wrap:anywhere]">To open it, sign in with the account it was saved with. To use ${esc(u.email || 'this account')} here instead, erase this device’s copy first. Anything in it that hadn’t synced will be lost.</p>
       <div class="mt-5 flex flex-col gap-3 sm:flex-row"><button class="btn-solid flex-1" data-act="not-me">Use the other account</button><button class="btn-line flex-1 text-danger" data-act="confirm">Erase and continue</button></div>`);
-    dlg.onConfirm = () => { dlg.close(); state = Object.assign(clean(null), { theme: state.theme, motion: state.motion, startup: state.startup, askSignIn: state.askSignIn }); connect(u); };
+    dlg.onConfirm = () => { dlg.close(); forgetChat(); state = Object.assign(clean(null), { theme: state.theme, motion: state.motion, startup: state.startup, askSignIn: state.askSignIn }); connect(u); };
     return;
   }
-  if (!state.account) state.base = {};
+  if (!state.account) { state.base = {}; state.base2 = {}; }
   state.account = who; state.signedIn = true; state.guest = false; person = u; syncState = 'loading';
   store_local(); render();
   const slow = slowNote();
@@ -1139,7 +1478,7 @@ async function signIn() {
 /* How many items here aren't in your account yet. */
 function unsynced() {
   const mine = localDocs();
-  return [...mine].filter(([id, d]) => hash(d) !== state.base[id]).length + Object.keys(state.base).filter((id) => !mine.has(id)).length;
+  return [...mine].filter(([id, d]) => hash(d) !== baseOf(id)[id]).length + baseIds().filter((id) => !mine.has(id)).length;
 }
 async function finishSync(ms) {
   for (const end = Date.now() + ms; unsynced() && syncState === 'on' && Date.now() < end;) { push(); await new Promise((ok) => setTimeout(ok, 100)); }
@@ -1173,13 +1512,11 @@ async function eraseDevice(el) {
     try { await window.firebase.auth().signOut(); } catch (e) { dlg.close(); return toast('Couldn’t sign out, so nothing was erased. Try again.'); }
   }
   erased = true;
-  try { for (const k of ['', '-checked', '-unreadable']) localStorage.removeItem(KEY + k); sessionStorage.removeItem(KEY + '-booted'); } catch (e) {}
+  try { for (const k of ['', '-checked', '-unreadable', '-gym', '-chat']) localStorage.removeItem(KEY + k); sessionStorage.removeItem(KEY + '-booted'); } catch (e) {}
   location.reload();
 }
 function renderSyncButton() {
-  const label = syncState === 'on' && $('#sync-note').hidden ? 'Synced' : person || state.signedIn ? 'Not synced' : 'Sign in to sync';
-  document.querySelectorAll('[data-sync-btn]').forEach((b) => { b.hidden = !cloud; b.setAttribute('aria-label', label); });
-  document.querySelectorAll('[data-sync-label]').forEach((el) => { el.textContent = label; });
+  renderTop(); /* the dot on the Settings button */
 }
 
 let state = load();
@@ -1284,11 +1621,11 @@ function renderSchedule() {
   let html = `<div class="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3"><span></span><div class="relative h-5 text-xs text-muted" aria-hidden="true">${marks.map((h) => `<span class="absolute" style="left:${left(h)}%">${h % 12 || 12}${h < 12 ? 'a' : 'p'}</span>`).join('')}</div></div>`;
   for (let i = 0; i < 7; i++) {
     const day = addDays(week, i), zero = at(day, '00:00'), next = at(addDays(day, 1), '00:00');
-    const mine = blocksOn(day);
+    const mine = blocksOn(day), gym = WIDE.matches ? state.workouts.filter((w) => w.date === day && w.time).sort(byWorkout) : [];
     const bars = [...blocksOn(addDays(day, -1)).filter((o) => o.to > zero), ...mine].map((o) => {
       const a = Math.max(h0, (Math.max(o.from, zero) - zero) / 36e5), b = Math.min(24, (Math.min(o.to, next) - zero) / 36e5);
       return b > a ? `<b style="left:${left(a)}%;width:${left(b) - left(a)}%;background:var(--${o.b.kind})${o.b.kind === 'study' ? ';z-index:1' : ''}"></b>` : '';
-    }).join('');
+    }).join('') + gym.map((w) => { const s = workoutSpan(w), a = Math.max(h0, (s.from - zero) / 36e5), b = Math.min(24, (s.to - zero) / 36e5); return b > a ? `<b style="left:${left(a)}%;width:${left(b) - left(a)}%;background:var(--gym);z-index:1"></b>` : ''; }).join('');
     const due = state.assignments.filter((x) => !x.done && !x.exam && x.due === day), exams = state.assignments.filter((x) => x.exam && x.due === day);
     const now = day === t ? (Date.now() - zero) / 36e5 : -1;
     html += `<div class="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3 border-t border-line py-2.5">
@@ -1296,7 +1633,7 @@ function renderSchedule() {
       <div class="min-w-0"><div class="track" aria-hidden="true">${marks.slice(1).map((h) => `<i style="left:${left(h)}%"></i>`).join('')}${bars}${now >= h0 ? `<i class="now" style="left:${left(now)}%"></i>` : ''}</div>
         ${exams.map((x) => `<p class="mt-2 flex items-start gap-2 text-sm font-bold [overflow-wrap:anywhere]"><i class="mk exam mt-2" style="--k:var(--exam)"></i><span>Exam: ${esc(x.title)}${x.time ? ', ' + clockTime(x.time) : ''}${x.room ? ', ' + esc(x.room) : ''}</span></p>`).join('')}
         ${due.length ? `<p class="mt-2 flex items-start gap-2 text-sm [overflow-wrap:anywhere]"><i class="mk mt-1.5" style="--k:var(--school)"></i><span>Due: ${due.map((x) => esc(x.title)).join(', ')}</span></p>` : ''}
-        ${mine.length ? `<ul class="[&>li:last-child]:border-0">${mine.map((o) => blockRow(o)).join('')}</ul>` : ''}</div></div>`;
+        ${mine.length ? `<ul class="[&>li:last-child]:border-0">${mine.map((o) => blockRow(o)).join('')}</ul>` : ''}${gym.length ? `<ul class="[&>li:last-child]:border-0">${gym.map((w) => workoutRow(w, 'k')).join('')}</ul>` : ''}</div></div>`;
   }
   $('#week-rows').innerHTML = html;
 
@@ -1460,7 +1797,7 @@ function classForm(c) {
     const next = { name: f.name.trim(), link: link || undefined, aka: f.aka || undefined };
     for (const k of ['prof', 'email', 'office', 'notes']) next[k] = f[k].trim() || undefined;
     if (c) { const old = c.name; Object.assign(c, next); renamed(c, old); }
-    else { const made = { id: uid(), credits: f.credits, grade: '', ...next }; state.courses.push(made); openClass = made.id; scrollTo(0, 0); }
+    else { const made = { id: uid(), credits: f.credits, grade: '', ...next }; state.courses.push(made); openClass = made.id; toTop(); }
   });
   dlg.onDelete = () => { openClass = null; deleteClass(c); };
 }
@@ -1470,7 +1807,7 @@ let openClass = null;
 function showClass(id) {
   if (dlg.open) dlg.close();
   if (state.view !== 'school') return goTo('school', id);
-  openClass = id; renderSchool(); scrollTo(0, 0); enterSection();
+  openClass = id; renderSchool(); toTop(); enterSection();
 }
 
 const gradeOptions = (g, none = 'Grade') => ['', ...Object.keys(GRADES), 'P'].map((v) => `<option value="${v}" ${v === g ? 'selected' : ''}>${v === '' ? none : v === 'P' ? 'Pass' : v}</option>`).join('');
@@ -1636,7 +1973,7 @@ function gauge({ value, max, step, text, label, color = 'var(--c)' }) { /* drawn
   }
   const on = value !== null, [nx, ny] = p(A0, r - 42), [bx, by] = p(A0 + 180, 14);
   return `<svg viewBox="0 0 260 206" class="gauge mx-auto block w-full max-w-sm" role="img" aria-label="${esc(label)}" style="color:${color}">
-    <circle class="spin" cx="${cx}" cy="${cy}" r="${r + 14}" fill="none" stroke="var(--hud)" stroke-width="1.5" stroke-dasharray="1 7" opacity=".6"/>
+    <g class="ring"><circle class="spin" cx="${cx}" cy="${cy}" r="${r + 14}" fill="none" stroke="var(--hud)" stroke-width="1.5" stroke-dasharray="1 7" opacity=".6"/></g>
     <circle class="spin rev" cx="${cx}" cy="${cy}" r="${r - 50}" fill="none" stroke="var(--hud)" stroke-width="1" stroke-dasharray="14 6 2 6" opacity=".45"/>
     <path d="${arc(A0, A0 + SW, r)}" fill="none" stroke="var(--line)" stroke-width="2"/>
     ${on ? `<path class="sweep" d="${arc(A0, A0 + SW - 0.01, r + 7)}" pathLength="100" fill="none" stroke="${color}" stroke-width="7" stroke-dasharray="0 100"/>` : ''}
@@ -1672,24 +2009,24 @@ function tickCountdown() {
   el.textContent = d ? `${d}d ${hms}` : hms;
 }
 
-/* The next 8 days drawn as a climb. Everything sits at its real time along the path. */
+/* The next days drawn as a climb: 8, or 10 on the School page of a wide window. Everything sits at its real time along the path. */
 function renderFlight(anim) {
   const box = $('#flight'), W = box.clientWidth;
   if (!W) return;
-  const small = W < 600, H = small ? 190 : 270, L = 10, R = 14, base = H - 30, t = today();
-  const t0 = at(t, '00:00'), t1 = at(addDays(t, 8), '00:00');
+  const days = WIDE.matches ? 10 : 8, small = W < (WIDE.matches ? 520 : 600), H = small ? 190 : WIDE.matches ? 210 : 270, L = 10, R = 14, base = H - 30, t = today();
+  const t0 = at(t, '00:00'), t1 = at(addDays(t, days), '00:00');
   const u = (ms) => Math.min(1, Math.max(0, (ms - t0) / (t1 - t0)));
   const X = (k) => L + k * (W - L - R), Y = (k) => base - 16 - (base - 52) * Math.pow(k, 1.9);
   const path = (a, b) => { let s = ''; const n = Math.max(2, Math.ceil((b - a) * 60)); for (let i = 0; i <= n; i++) { const k = a + ((b - a) * i) / n; s += `${i ? 'L' : 'M'}${X(k).toFixed(1)} ${Y(k).toFixed(1)}`; } return s; };
   const now = u(Date.now());
 
   let svg = '';
-  for (let i = 0; i < 8; i++) {
-    const day = addDays(t, i), k = i / 8;
-    svg += `<path d="M${X(k)} ${base}V${Y(k) + 5}" stroke="var(--line)"/><text x="${X(k + 1 / 16)}" y="${H - 10}" text-anchor="middle" font-size="${small ? 12 : 14}" ${i ? 'fill="var(--muted)"' : 'fill="var(--ink)" font-weight="700"'}>${small ? fmt(day, { weekday: 'short' }) : fmt(day, { weekday: 'short', day: 'numeric' }).replace(/^(\d+) (\w+)$/, '$2 $1')}</text>`;
+  for (let i = 0; i < days; i++) {
+    const day = addDays(t, i), k = i / days;
+    svg += `<path d="M${X(k)} ${base}V${Y(k) + 5}" stroke="var(--line)"/><text x="${X(k + 0.5 / days)}" y="${H - 10}" text-anchor="middle" font-size="${small ? 12 : 14}" ${i ? 'fill="var(--muted)"' : 'fill="var(--ink)" font-weight="700"'}>${small ? fmt(day, { weekday: 'short' }) : fmt(day, { weekday: 'short', day: 'numeric' }).replace(/^(\d+) (\w+)$/, '$2 $1')}</text>`;
   }
   svg += `<path d="M${L} ${base}H${W - R}" stroke="var(--line)"/><path d="${path(now, 1)}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/><path d="${path(0, now)}" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
-  for (const o of blocksFrom(addDays(t, -1), 9)) if (o.to > t0 && o.from < t1) svg += `<path d="${path(u(o.from), Math.max(u(o.to), u(o.from) + 0.004))}" fill="none" stroke="var(--${o.b.kind})" stroke-width="7"><title>${esc(o.b.title)}, ${when(o.day)}, ${blockTimes(o)}</title></path>`;
+  for (const o of blocksFrom(addDays(t, -1), days + 1)) if (o.to > t0 && o.from < t1) svg += `<path d="${path(u(o.from), Math.max(u(o.to), u(o.from) + 0.004))}" fill="none" stroke="var(--${o.b.kind})" stroke-width="7"><title>${esc(o.b.title)}, ${when(o.day)}, ${blockTimes(o)}</title></path>`;
 
   const pts = [
     ...state.assignments.map((a) => ({ ms: dueAt(a), kind: 'school', exam: a.exam, done: !isOpen(a), name: a.title })),
@@ -1698,7 +2035,7 @@ function renderFlight(anim) {
   let lastX = -99, stack = 0;
   for (const p of pts) {
     /* Keep late-night deadlines clearly inside their own day. */
-    const x = Math.min(X(u(p.ms)), X((Math.floor(u(p.ms) * 8 + 1e-6) + 1) / 8) - 10), k = (x - L) / (W - L - R);
+    const x = Math.min(X(u(p.ms)), X((Math.floor(u(p.ms) * days + 1e-6) + 1) / days) - 10), k = (x - L) / (W - L - R);
     stack = x - lastX < 12 ? stack + 1 : 0; if (!stack) lastX = x;
     const cx = stack ? lastX : x, y = Y(k) - stack * 17, paint = p.done ? `fill="var(--screen)" stroke="var(--${p.kind})" stroke-width="2"` : `fill="var(--${p.kind})" stroke="var(--screen)" stroke-width="2"`;
     svg += `<g class="pt" style="--d:${k.toFixed(3)}"><title>${esc(p.name)}</title>${p.kind === 'school' ? `${p.exam ? `<circle cx="${cx}" cy="${y}" r="11" fill="var(--screen)" stroke="var(--exam)" stroke-width="2"/>` : ''}<circle cx="${cx}" cy="${y}" r="7" ${paint}/>` : `<path d="M${cx} ${y - 8}l8 8-8 8-8-8z" ${paint}/>`}</g>`;
@@ -1707,7 +2044,7 @@ function renderFlight(anim) {
   svg += `<circle class="ping" cx="${X(now).toFixed(1)}" cy="${Y(now).toFixed(1)}" r="9" fill="none" stroke="var(--hud)" stroke-width="1.5"/>`;
   svg += `<path transform="translate(${X(now).toFixed(1)} ${Y(now).toFixed(1)}) rotate(${a.toFixed(1)})" d="M15 0L-9 -9L-4 0L-9 9Z" fill="var(--ink)" stroke="var(--screen)" stroke-width="2" stroke-linejoin="round"><title>Now</title></path>`;
   const n = (kind) => pts.filter((p) => (p.exam ? 'exam' : p.kind) === kind && !p.done).length;
-  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block${anim ? ' draw' : ''}" role="img" aria-label="The next 8 days: ${n('exam') ? plural(n('exam'), 'exam') + ', ' : ''}${plural(n('school'), 'assignment')} and ${plural(n('bills'), 'bill')} due.">${svg}</svg>`;
+  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block${anim ? ' draw' : ''}" role="img" aria-label="The next ${days} days: ${n('exam') ? plural(n('exam'), 'exam') + ', ' : ''}${plural(n('school'), 'assignment')} and ${plural(n('bills'), 'bill')} due.">${svg}</svg>`;
 }
 
 /* ============================================================
@@ -2170,6 +2507,7 @@ function keepFocus(draw) {
 const render = () => keepFocus(drawAll);
 function drawAll() {
   const opened = updateWall();
+  state.view = viewFor(state.view);
   document.body.dataset.view = state.view;
   for (const v of VIEWS) $('#v-' + v).hidden = v !== state.view;
   const entering = shownView !== null && shownView !== state.view && !booting;
@@ -2178,6 +2516,7 @@ function drawAll() {
     b.dataset.go === state.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 
   renderTheme(); renderHome(); renderSchool(); renderSchedule(); renderMap(); renderWork(); renderBills(); renderTimer(); renderSettings();
+  renderDeck(); renderShiftPage(); renderGym(); renderLife(); drawChat();
   if (opened) shownView = state.view;
   if (entering || (opened && !booting)) enterSection();
 }
@@ -2189,10 +2528,9 @@ function renderTheme() {
   $('meta[name="theme-color"]').content = dark ? '#050D14' : '#E6F2F8';
   const label = dark ? 'Light mode' : 'Dark mode';
   document.querySelectorAll('[data-theme-btn]').forEach((b) => {
-    b.setAttribute('aria-label', label);
+    b.setAttribute('aria-label', label); b.title = WIDE.matches ? label : '';
     b.querySelector('use').setAttribute('href', dark ? '#i-sun' : '#i-moon');
   });
-  $('[data-theme-label]').textContent = label;
 }
 
 function renderHome() {
@@ -2373,6 +2711,7 @@ function renderTimer() {
   const n = t.countDay === today() ? t.count : 0;
   $('#timer-count').textContent = n ? `${plural(n, 'focus session')} finished today.` : 'No focus sessions finished yet today.';
   $('#focus-tab').innerHTML = running ? `<span class="hidden lg:inline">Focus </span><span class="nums">${clock(left)}</span>` : 'Focus';
+  $('#top-focus').lastElementChild.outerHTML = running ? `<b class="run">${clock(left)}</b>` : icon('timer');
   document.title = running ? `${clock(left)} ${t.mode === 'focus' ? 'Focus' : 'Break'}` : 'Flight deck';
 }
 
@@ -2589,10 +2928,12 @@ async function importBackup(file) {
   let raw;
   try { raw = JSON.parse(await file.text()); } catch (e) { return fail('That file can’t be read. Choose the .json file you exported from here.'); }
   if (!raw || !LISTS.some((k) => Array.isArray(raw[k]))) return fail('That file isn’t a backup. Choose the .json file you exported from here.');
-  const next = clean(raw);
+  const next = clean(raw), older = !Array.isArray(raw.workouts) && state.workouts.length > 0;
+  if (older) next.workouts = state.workouts; /* a backup from before workouts existed says nothing about them */
+  if (!raw.gym) next.gym = state.gym;
   keepDevice(next, state); next.theme = next.theme || state.theme;
-  const found = [plural(next.assignments.length, 'assignment'), plural(next.courses.length, 'class', 'classes'), plural(next.semesters.length, 'past semester'), plural(next.tasks.length, 'task'), plural(next.bills.length, 'bill'), plural(next.blocks.length, 'scheduled block')].join(', ');
-  openDialogAgain('Replace everything?', `<p>This backup has ${found}. Importing it replaces everything here now.</p>
+  const found = [plural(next.assignments.length, 'assignment'), plural(next.courses.length, 'class', 'classes'), plural(next.semesters.length, 'past semester'), plural(next.tasks.length, 'task'), plural(next.bills.length, 'bill'), plural(next.blocks.length, 'scheduled block'), !older && next.workouts.length && plural(next.workouts.length, 'workout')].filter(Boolean).join(', ');
+  openDialogAgain('Replace everything?', `<p>This backup has ${found}. Importing it replaces everything here now.${older ? ' It was made before workouts were added, so your workouts stay.' : ''}</p>
     <div class="mt-5 flex gap-3"><button class="btn-line flex-1" data-act="close">Cancel</button><button class="btn-solid flex-1" data-act="confirm-import">Replace</button></div>`);
   dlg.onConfirm = () => {
     const old = state;
@@ -2662,7 +3003,7 @@ const ACT = {
   'add-class': () => classForm(),
   'edit-class': (el) => classForm(find('courses', el.dataset.id)),
   'open-class': (el) => showClass(el.dataset.id),
-  'close-class': () => { const id = openClass; openClass = null; renderSchool(); scrollTo(0, 0); enterSection(); $('#class-' + id)?.focus({ preventScroll: true }); },
+  'close-class': () => { const id = openClass; openClass = null; renderSchool(); toTop(); enterSection(); $('#class-' + id)?.focus({ preventScroll: true }); },
   'add-class-time': (el) => classTimeForm(null, null, el.dataset.date),
   'add-meeting': (el) => classTimeForm(find('courses', el.dataset.id)),
   'edit-meeting': (el) => { const b = find('blocks', el.dataset.id), c = find('courses', b.course); if (b.weekly) classTimeForm(c, meetings(c).find((g) => g.includes(b))); else blockForm('class', b, b.date); },
@@ -2735,7 +3076,7 @@ document.addEventListener('click', (e) => {
   if (go) { goTo(go.dataset.go); return; }
   const el = e.target.closest('[data-act]');
   if (!el) return;
-  const hue = { 'toggle-task': 'var(--study)', 'toggle-assignment': 'var(--school)', 'toggle-bill': 'var(--bills)' }[el.dataset.act];
+  const hue = { 'toggle-task': 'var(--study)', 'toggle-assignment': 'var(--school)', 'toggle-bill': 'var(--bills)', 'toggle-workout': 'var(--gym)' }[el.dataset.act];
   if (hue && (el.type === 'checkbox' ? el.checked : el.getAttribute('aria-checked') !== 'true')) burst(el, hue);
   ACT[el.dataset.act](el);
 });
@@ -2819,7 +3160,7 @@ for (const ev of ['input', 'change']) $('#pay-form').addEventListener(ev, (e) =>
 $('#rem-days').addEventListener('change', (e) => { state.remind.days = e.target.value === '' ? null : +e.target.value; save(); });
 $('#rem-time').addEventListener('change', (e) => { if (e.target.value) { state.remind.time = e.target.value; save(); } });
 
-$('#set-motion').addEventListener('change', (e) => { state.motion = e.target.checked; applyMotion(); save(); });
+$('#set-motion').addEventListener('change', (e) => { state.motion = e.target.checked; applyMotion(); save(); placeOrb(); });
 $('#set-startup').addEventListener('change', (e) => { state.startup = e.target.checked; save(); });
 $('#set-ask').addEventListener('change', (e) => {
   state.askSignIn = e.target.checked; save();
@@ -2849,7 +3190,7 @@ function newDay() {
   shownDay = today();
   render();
 }
-setInterval(() => { newDay(); checkReminders(); if (state.view === 'home') renderFlight(); if (state.view === 'schedule' && !dlg.open) keepFocus(renderSchedule); }, 15000);
+setInterval(() => { newDay(); checkReminders(); if (WIDE.matches || state.view === 'home') renderFlight(); if (state.view === 'schedule' && !dlg.open) keepFocus(renderSchedule); }, 15000);
 setInterval(() => { if (state.view === 'home' && !document.hidden) tickCountdown(); }, 1000);
 addEventListener('resize', () => { if (state.view === 'home') renderFlight(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { newDay(); tick(); checkReminders(); tickCountdown(); } });
@@ -2902,11 +3243,11 @@ function enterSection() {
   if (calm || !sec) return;
   sec.classList.remove('enter');
   void sec.offsetWidth;
-  sec.querySelectorAll('.du').forEach((d, i) => d.style.setProperty('--i', i));
+  [...sec.querySelectorAll('.du')].filter((d) => !WIDE.matches || d.offsetWidth).forEach((d, i) => d.style.setProperty('--i', i));
   sec.classList.add('enter');
   clearTimeout(sec._t);
   sec._t = setTimeout(() => sec.classList.remove('enter'), 1600);
-  if (state.view === 'home') renderFlight(true);
+  if (state.view === (WIDE.matches ? 'school' : 'home')) renderFlight(true);
 }
 
 /* A ring that spreads out from a control when you check something off. */
@@ -3012,16 +3353,19 @@ function payPeriod(freq, day = today(), start = state.pay.start) {
 }
 const periodText = ([a, b]) => `${fmt(a, { month: 'short', day: 'numeric' })} to ${fmt(b, { month: 'short', day: 'numeric' })}`;
 let payNote = '';
-function fillFromSchedule() {
-  const period = payPeriod(state.pay.freq);
-  if (!period) { payNote = 'Enter the first day of any pay period above, so the right two weeks are counted.'; renderPay(); return $('#pay-start').focus(); }
-  const [a, b] = period, days = dayGap(a, b) + 1;
-  const shifts = blocksFrom(a, days).filter((o) => o.b.kind === 'shift');
-  const weeks = {};
+/* Hours scheduled in a pay period. Over 40 in one of its weeks counts as overtime. */
+function shiftHours([a, b]) {
+  const shifts = blocksFrom(a, dayGap(a, b) + 1).filter((o) => o.b.kind === 'shift'), weeks = {};
   const weekOf = (day) => (state.pay.freq.endsWith('weekly') ? Math.floor(dayGap(a, day) / 7) : weekStart(day));
   for (const o of shifts) weeks[weekOf(o.day)] = (weeks[weekOf(o.day)] || 0) + (o.to - o.from) / 36e5;
   let reg = 0, ot = 0;
   for (const h of Object.values(weeks)) { reg += Math.min(40, h); ot += Math.max(0, h - 40); }
+  return { shifts, reg, ot };
+}
+function fillFromSchedule() {
+  const period = payPeriod(state.pay.freq);
+  if (!period) { payNote = 'Enter the first day of any pay period above, so the right two weeks are counted.'; renderPay(); return $('#pay-start').focus(); }
+  const { shifts, reg, ot } = shiftHours(period);
   const range = periodText(period);
   if (!shifts.length) { payNote = `No shifts scheduled ${range}. Add them on the Schedule tab, or type your hours.`; return renderPay(); }
   state.pay.hours = String(+reg.toFixed(2)); state.pay.ot = ot ? String(+ot.toFixed(2)) : '';
@@ -3180,6 +3524,7 @@ function goalText() {
 /* Switching tabs: the open section slides away, a scan line crosses, the next one assembles. */
 let switching = null;
 function goTo(view, cls = null) {
+  view = viewFor(view);
   if (view === state.view && !switching) { if (openClass && view === 'school') ACT['close-class'](); return; }
   const from = $('#v-' + state.view), dir = VIEWS.indexOf(view) >= VIEWS.indexOf(state.view) ? 1 : -1;
   document.body.style.setProperty('--dir', dir);
@@ -3187,9 +3532,9 @@ function goTo(view, cls = null) {
     switching = null;
     document.querySelectorAll('main > section.leave').forEach((s) => s.classList.remove('leave'));
     state.view = view; openClass = cls;
-    if (view === 'bills') billMonth = today().slice(0, 7);
+    if (view === 'bills' || view === 'life') billMonth = today().slice(0, 7);
     if (view === 'schedule') week = weekStart(today());
-    commit(); scrollTo(0, 0);
+    commit(); toTop();
   };
   if (calm || booting || !from) return go();
   clearTimeout(switching);
@@ -3198,7 +3543,820 @@ function goTo(view, cls = null) {
   switching = setTimeout(go, 200);
 }
 
+/* ============================================================
+   8. Wide windows. The Overview, the Work, Gym and Life pages and
+      the header. Every card exists once: when the window gets wide,
+      cards from Overview and Money move onto the new pages, and they
+      go back to their old spot when it gets narrow again.
+   ============================================================ */
+const $main = $('main');
+const toTop = () => { scrollTo(0, 0); $main.scrollTop = 0; };
+
+const billCards = document.querySelectorAll('#v-bills > .grid > .du'), cardHome = new Map();
+const MOVES = [ /* card, the box it moves to, first or last in it */
+  ['#card-flight', '#school-left', true], ['#gpa-card', '#school-right'], ['#card-classes', '#school-right'],
+  [billCards[0], '#life-a'], [billCards[1], '#life-a'], ['#card-cal', '#life-b'], ['#home-agenda', '#life-b'], [billCards[2], '#work-page']
+].map(([card, box, first]) => [typeof card === 'string' ? $(card) : card, $(box), first]);
+function moveCards() {
+  const held = document.activeElement;
+  for (const [card, box, first] of MOVES) {
+    if (WIDE.matches && !cardHome.has(card)) {
+      const mark = document.createComment(''); card.before(mark); cardHome.set(card, mark);
+      if (first) box.prepend(card); else box.append(card);
+    } else if (!WIDE.matches && cardHome.has(card)) { cardHome.get(card).replaceWith(card); cardHome.delete(card); }
+  }
+  if (held && held !== document.activeElement && held.isConnected && held.offsetParent) held.focus({ preventScroll: true });
+}
+let wideView = null; /* the page that was open before the window got narrow */
+WIDE.addEventListener('change', () => {
+  clearTimeout(switching); switching = null;
+  document.querySelectorAll('main > section.leave').forEach((s) => s.classList.remove('leave'));
+  if (!WIDE.matches) wideView = state.view;
+  else { if (wideView && (NARROW[wideView] || wideView) === state.view) state.view = wideView; wideView = null; }
+  moveCards(); shownView = null; save(); render(); shownView = state.view; toTop();
+});
+new ResizeObserver(() => { if (WIDE.matches) renderFlight(); }).observe($('#flight'));
+
+/* ---- Small pieces ---- */
+const shortTime = (time) => clockTime(time).replace(':00', '');
+const nearDay = (day) => (day < addDays(today(), 7) && day >= addDays(today(), -1) ? whenLow(day) : fmt(day, { month: 'long', day: 'numeric' }));
+const inDays = (day) => { const n = dayGap(today(), day); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 0 ? `${n} days` : when(day); };
+const num1 = (n) => String(+n.toFixed(1));
+const joinAnd = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+const lowerFirst = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+const nextBlock = (kind, days = 120) => blocksFrom(addDays(today(), -1), days).find((o) => o.b.kind === kind && o.to > Date.now());
+function nextBill() {
+  const now = today().slice(0, 7), late = unpaidBefore(now)[0];
+  if (late) return late;
+  for (let i = 0; i < 6; i++) { const o = billsFor(addMonths(now, i)).find((x) => !x.paid); if (o) return o; }
+  return null;
+}
+/* Assignments and exams due this week, Sunday to Saturday. */
+function schoolWeek() {
+  const a = weekStart(today()), b = addDays(a, 6), mine = state.assignments.filter((x) => x.due >= a && x.due <= b);
+  return { all: mine.length, done: mine.filter((x) => !isOpen(x)).length };
+}
+/* Hours and pay for the pay period a day is in. Without a pay period to go by, it's the calendar week. */
+function periodPay(day = today()) {
+  const p = state.pay, known = payPeriod(p.freq, day), period = known || [weekStart(day), addDays(weekStart(day), 6)];
+  const { shifts, reg, ot } = shiftHours(period), now = Date.now();
+  const worked = shifts.reduce((h, o) => h + Math.max(0, Math.min(o.to, now) - o.from) / 36e5, 0);
+  const salary = p.mode === 'salary', rate = !salary && num(p.rate), out = salary ? paycheck(p) : rate ? paycheck({ ...p, hours: reg, ot }) : null;
+  return { period, known: !!known, shifts, total: reg + ot, ot, worked, salary, rate, hasPay: salary ? !!out : !!rate, gross: out ? out.gross : 0, net: out && known ? out.net : null };
+}
+
+/* ---- Workouts ---- */
+const workoutSpan = (w) => { const from = at(w.date, w.time || '12:00'); return { from, to: from + (w.mins || 60) * 6e4 }; };
+const byWorkout = (a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99');
+const gymGoal = () => (state.gym && state.gym.goal) || 0;
+function gymWeek(first = weekStart(today())) {
+  const last = addDays(first, 6), all = state.workouts.filter((w) => w.date >= first && w.date <= last), done = all.filter((w) => w.done);
+  return { first, all, done, mins: done.reduce((n, w) => n + (w.mins || 0), 0), miles: done.reduce((n, w) => n + (w.miles || 0), 0) };
+}
+function weekDots() {
+  const g = gymWeek(), t = today();
+  return `<div class="days">${[0, 1, 2, 3, 4, 5, 6].map((i) => {
+    const day = addDays(g.first, i), mine = g.all.filter((w) => w.date === day), done = mine.some((w) => w.done);
+    return `<span class="${day === t ? 'now' : ''}" title="${fmt(day, { weekday: 'long' })}: ${done ? 'done' : mine.length ? 'planned' : 'nothing planned'}">${'SMTWTFS'[i]}<i class="${done ? 'y' : mine.length ? 'n' : ''}"></i></span>`;
+  }).join('')}</div>`;
+}
+const milesText = (n) => `${+n.toFixed(2)} ${n === 1 ? 'mile' : 'miles'}`;
+function workoutRow(w, where) {
+  const late = !w.done && w.date < today();
+  const bits = [w.time ? `${when(w.date)}, ${clockTime(w.time)}` : when(w.date), w.miles && milesText(w.miles), w.mins && hours(w.mins * 6e4)].filter(Boolean).join(', ');
+  return `<li class="row">
+    <input type="checkbox" class="check" id="${where}-g-${w.id}" data-act="toggle-workout" data-id="${w.id}" ${w.done ? 'checked' : ''} style="accent-color:var(--gym)">
+    <label for="${where}-g-${w.id}" class="min-w-0 flex-1 [overflow-wrap:anywhere]"><span class="font-bold">${esc(w.name)}</span><span class="nums block text-sm text-muted">${bits}</span></label>
+    <span class="shrink-0 text-sm ${w.done ? 'font-bold' : 'text-muted'}">${w.done ? 'Done' : late ? 'Not done' : 'Planned'}</span>
+    ${editBtn('workout', w.id, w.name)}
+  </li>`;
+}
+function workoutForm(w, date) {
+  openDialog(w ? 'Edit workout' : 'Add workout', `<form class="space-y-4">
+    ${field('Workout', `<input class="field" name="name" required maxlength="80" autocomplete="off" placeholder="Leg day" value="${esc(w ? w.name : '')}">`)}
+    <div class="grid grid-cols-2 gap-3">
+      ${field('Date', `<input class="field" type="date" name="date" required max="2099-12-31" value="${w ? w.date : date || today()}">`)}
+      ${field('Time (optional)', `<input class="field" type="time" name="time" value="${(w && w.time) || ''}">`)}
+      ${field('Minutes (optional)', `<input class="field" type="number" name="mins" min="1" max="1440" step="1" inputmode="numeric" value="${(w && w.mins) || ''}">`)}
+      ${field('Miles (optional)', `<input class="field" type="number" name="miles" min="0.01" max="500" step="0.01" inputmode="decimal" value="${(w && w.miles) || ''}">`)}
+    </div>
+    <label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="check" name="done" ${w && w.done ? 'checked' : ''}>Done</label>
+    ${actions(w ? 'Save workout' : 'Add workout', w && 'dlg-delete')}</form>`,
+  (f) => {
+    const name = f.name.trim(), mins = Math.round(parseFloat(f.mins)), miles = Math.round(parseFloat(f.miles) * 100) / 100;
+    if (!name || !f.date) return false;
+    const next = { name, date: f.date, time: f.time || undefined, mins: mins > 0 ? mins : undefined, miles: miles > 0 ? miles : undefined, done: !!f.done };
+    if (w) Object.assign(w, next); else state.workouts.push({ id: uid(), ...next });
+  });
+  if (w) dlg.onDelete = () => removeItem('workouts', w.id, w.name);
+}
+function goalForm() {
+  openDialog('Weekly goal', `<form class="space-y-4">
+    ${field('Workouts a week', `<input class="field" type="number" name="goal" min="1" max="14" step="1" inputmode="numeric" value="${gymGoal() || ''}">`)}
+    <p class="text-sm text-muted">Leave it empty for no goal. Weeks run from Sunday to Saturday.</p>
+    ${actions('Save goal')}</form>`,
+  (f) => { state.gym = { goal: Math.min(14, Math.max(0, Math.round(parseFloat(f.goal)) || 0)) }; });
+}
+function newTaskForm() {
+  openDialog('Add task', `<form class="space-y-4">
+    ${field('Task', '<input class="field" name="text" required maxlength="200" autocomplete="off">')}
+    ${field('Priority', '<select class="field" name="priority"><option value="high">High</option><option value="medium" selected>Medium</option><option value="low">Low</option></select>')}
+    <label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="check" name="daily">Repeat every day</label>
+    ${actions('Add task')}</form>`,
+  (f) => {
+    if (!f.text.trim()) return false;
+    state.tasks.push({ id: uid(), text: f.text.trim(), priority: f.priority, daily: !!f.daily, doneOn: null });
+  });
+}
+
+/* ---- Overview ---- */
+/* One panel. Rows are [name, value] pairs, or ready-made HTML. Everything stays on one line. */
+const line = (tag, cls, text) => (text ? `<${tag}${cls ? ` class="${cls}"` : ''} title="${esc(text)}">${esc(text)}</${tag}>` : '');
+function deckPanel(p, view, color, o) {
+  const rows = o.rows.slice(0, 3).map((r, i) => r && `<div class="r r${i + 1}">${typeof r === 'string' ? r : `<span title="${esc(r[0])}">${esc(r[0])}</span><b>${esc(r[1])}</b>`}</div>`).filter(Boolean).join('');
+  return `<div class="du p" data-p="${p}" data-card="${p}" style="--k:var(--${color})"><h2><button id="deck-${p}" data-go="${view}">${p[0].toUpperCase() + p.slice(1)}</button>${line('small', o.alert ? 'late' : '', o.note)}</h2>
+    ${line('small', '', o.top)}<p class="big" ${o.tick ? 'id="deck-tick" role="timer"' : ''}><span title="${esc(o.tick ? '' : o.big)}">${esc(o.big)}</span></p>${line('b', '', o.sub)}${o.html || ''}${rows}</div>`;
+}
+const addRow = (text, act, label) => `<span>${text}</span><button class="add" id="deck-${act}" data-act="${act}" data-date="${today()}" aria-label="${label}">+ Add</button>`;
+const leftText = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), t = `${Math.floor(s / 3600) % 24}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  return d ? `${d}d ${t}` : t;
+};
+let deckTo = null; /* what the big School number counts down to */
+
+function schoolPanel() {
+  const t = today(), now = Date.now(), wk = schoolWeek();
+  const open = state.assignments.filter(isOpen).sort((a, b) => dueAt(a) - dueAt(b)), late = open.filter((a) => dueAt(a) < now), next = open.filter((a) => dueAt(a) >= now);
+  const a = next[0] || late[0], o = { note: wk.all ? `${wk.done} of ${wk.all} done this week` : '', rows: [] };
+  deckTo = null;
+  if (late.length) { o.note = `${late.length} late`; o.alert = true; }
+  const study = blocksOn(t).filter((s) => s.b.kind === 'study'), soon = study.find((s) => s.to > now), later = nextBlock('study', 14);
+  const cls = nextBlock('class');
+  if (!a) {
+    const today1 = cls && cls.day === t ? `Next class, today at ${clockTime(cls.b.start)}` : cls ? `Next class, ${nearDay(cls.day)}` : 'Add work as you get it';
+    return { ...o, top: 'Nothing due', big: 'All clear', sub: today1, rows: [addRow('New assignment', 'add-assignment', 'Add an assignment'), ...(soon ? [['Study time today', clockTime(soon.b.start)]] : [])] };
+  }
+  const time = a.time || (a.exam ? null : '23:59'), day = nearDay(a.due);
+  o.top = dueAt(a) < now ? `Was due ${day}` : `${a.exam ? 'Exam' : 'Due'} ${day}${time ? ` at ${clockTime(time)}` : ''}`;
+  if (dueAt(a) < now) o.big = 'Late';
+  else if (a.due < addDays(t, 8)) { deckTo = dueAt(a); o.big = leftText(deckTo - now); o.tick = true; }
+  else o.big = fmt(a.due, { month: 'short', day: 'numeric' });
+  o.sub = [a.title, className(a)].filter(Boolean).join(', ');
+  o.rows.push(soon ? ['Study time today', clockTime(soon.b.start)] : study.length ? ['Study time today', 'Done'] : later ? ['Next study time', when(later.day)] : ['Study time today', 'None']);
+  const exam = next.find((x) => x.exam && x !== a), more = next.find((x) => x !== a && x !== exam);
+  if (exam) o.rows.push([[className(exam), exam.title].filter(Boolean).join(', '), inDays(exam.due)]);
+  if (more) o.rows.push([[more.title, className(more)].filter(Boolean).join(', '), when(more.due)]);
+  if (o.rows.length < 3 && cls) o.rows.push(['Next class', `${when(cls.day)}, ${shortTime(cls.b.start)}`]);
+  return o;
+}
+function workPanel() {
+  const now = Date.now(), pay = periodPay(), list = blocksFrom(addDays(today(), -1), 120).filter((o) => o.b.kind === 'shift' && o.to > now), s = list[0], after = list[1];
+  const o = { note: pay.total ? `${num1(pay.worked)} of ${num1(pay.total)} hours` : '', rows: [] };
+  const money2 = pay.hasPay ? [pay.salary ? 'Pay each period' : pay.known ? 'Pay this period' : 'Pay this week', money(pay.gross)]
+    : `<span>Pay this period</span><button class="add" id="deck-pay" data-act="pay-details">Add your pay</button>`;
+  if (!s) {
+    o.top = 'No shifts planned'; o.big = 'Day off'; o.sub = 'Add one to see hours and pay';
+    o.rows = [addRow('Next shift', 'add-shift', 'Add a shift')];
+    if (pay.total) o.rows.push(money2);
+    return o;
+  }
+  const on = s.from <= now;
+  o.top = on ? 'On shift until' : `Next shift, ${nearDay(s.day)}`;
+  o.big = clockTime(on ? s.b.end : s.b.start);
+  o.sub = on ? `Since ${clockTime(s.b.start)}, ${hours(s.to - s.from)}` : `Until ${clockTime(s.b.end)}, ${hours(s.to - s.from)}`;
+  o.rows.push(money2);
+  o.rows.push(after ? [cap(nearDay(after.day)), `${shortTime(after.b.start)} to ${shortTime(after.b.end)}`] : ['After that', 'No shifts yet']);
+  if (pay.net) o.rows.push(['Take-home, about', money(pay.net)]);
+  return o;
+}
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+function gymPanel() {
+  const t = today(), wk = gymWeek(), goal = gymGoal(), open = state.workouts.filter((w) => !w.done && w.date >= t).sort(byWorkout), w = open[0], did = wk.done.filter((x) => x.date === t).sort(byWorkout).pop();
+  const o = { note: goal ? `${wk.done.length} of ${goal} workouts` : wk.done.length ? plural(wk.done.length, 'workout') : '', html: weekDots(), rows: [] };
+  const time = ['This week', wk.mins ? hours(wk.mins * 6e4) : plural(wk.done.length, 'workout')], miles = wk.miles ? ['Miles this week', String(+wk.miles.toFixed(2))] : null;
+  if (w) { o.top = w.date === t ? (!w.time ? 'Today' : workoutSpan(w).to > Date.now() ? `Today at ${clockTime(w.time)}` : `Planned for ${clockTime(w.time)}`) : did ? `Done today. Next, ${nearDay(w.date)}` : `Next, ${nearDay(w.date)}${w.time ? ` at ${clockTime(w.time)}` : ''}`; o.big = w.name; o.rows = [time]; }
+  else if (did) { o.top = 'Done today'; o.big = did.name; o.rows = [time]; }
+  else { o.top = 'Nothing planned today'; o.big = 'Rest day'; o.rows = [addRow('Next workout', 'add-workout', 'Plan a workout')]; }
+  /* The dots take the room of one row, so the third row only shows in a tall panel. */
+  if (miles) o.rows = [o.rows[0], null, miles];
+  return o;
+}
+function lifePanel() {
+  const t = today(), tasks = todaysTasks(), left = tasks.filter((k) => !taskDone(k)), bill = nextBill(), near = bill && bill.date <= addDays(t, 14);
+  const o = { note: left.length ? `${plural(left.length, 'to-do')} left` : tasks.length ? 'To-dos done' : '', rows: left.slice(0, 3).map((k) => `<input type="checkbox" class="check" id="deck-t-${k.id}" data-act="toggle-task" data-id="${k.id}"><label for="deck-t-${k.id}" title="${esc(k.text)}">${esc(k.text)}</label>`) };
+  const billLine = bill ? `Next bill, ${nearDay(bill.date)}` : 'No bills coming up';
+  if (near) { o.top = bill.date < t ? `Overdue since ${nearDay(bill.date)}` : billLine; o.big = money(bill.amount); o.sub = bill.b.name; }
+  else if (left.length) { o.top = 'Left today'; o.big = plural(left.length, 'to-do'); o.sub = billLine; o.note = ''; }
+  else { o.top = 'Nothing left today'; o.big = 'All done'; o.sub = billLine; o.note = ''; }
+  if (o.rows.length < 3) o.rows.push(addRow('New to-do', 'add-task', 'Add a to-do'));
+  return o;
+}
+
+/* The one-line hello under the dial. It's written here, not by NOVA, so it works without it. */
+function greeting() {
+  const t = today(), now = Date.now(), h = new Date().getHours(), hi = h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  if (syncState === 'loading' && !state.assignments.length && !state.blocks.length) return `${hi}. Loading your planner…`;
+  const all = [...blocksOn(addDays(t, -1)).filter((o) => o.to > at(t, '00:00')), ...blocksOn(t)], mine = all.filter((o) => o.to > now);
+  const on = mine.find((o) => o.b.kind === 'shift' && o.from <= now), cls = mine.filter((o) => o.b.kind === 'class'), word = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  const bits = [], push = (ms, text) => bits.push({ ms, text });
+  if (cls.length > 1) push(cls[0].from, `${word[cls.length] || cls.length} classes`);
+  else if (cls.length) push(cls[0].from, cls[0].from <= now ? `${cls[0].b.title} until ${clockTime(cls[0].b.end)}` : `${cls[0].b.title} at ${clockTime(cls[0].b.start)}`);
+  for (const o of mine) if (o !== on && o.b.kind !== 'class' && o.from > now) push(o.from, `${o.b.kind === 'shift' ? 'work' : 'study time'} at ${clockTime(o.b.start)}`);
+  for (const w of state.workouts) if (w.date === t && !w.done && (!w.time || workoutSpan(w).to > now)) push(w.time ? at(t, w.time) : at(t, '23:58'), lowerFirst(w.name) + (w.time ? ` at ${clockTime(w.time)}` : ''));
+  const due = state.assignments.filter((a) => isOpen(a) && a.due === t && dueAt(a) > now);
+  for (const a of due.filter((x) => x.exam)) push(dueAt(a), `${a.title}${a.time ? ` at ${clockTime(a.time)}` : ''}`);
+  const work = due.filter((x) => !x.exam);
+  bits.sort((a, b) => a.ms - b.ms);
+  const out = [`${hi}.`];
+  if (on) out.push(`You’re at work until ${clockTime(on.b.end)}.`);
+  if (bits.length) {
+    const words = bits.slice(0, 4).map((b) => b.text), more = bits.length - 4;
+    if (more > 0) words.push(`${more} more`);
+    if (/ classes$/.test(words[0]) && !on) words[0] += ' today'; else if (!on) words[words.length - 1] += ' today';
+    out.push(`${on ? 'After that, you' : 'You'} have ${joinAnd(words)}.`);
+  }
+  if (work.length) out.push(work.length === 1 ? `${work[0].title} is due ${work[0].time ? `at ${clockTime(work[0].time)}` : 'tonight'}.` : `${cap(word[work.length] || String(work.length))} assignments are due today.`);
+  if (bits.length || work.length || on) return out.join(' ');
+  const next = [];
+  const s = nextBlock('shift'), c = nextBlock('class');
+  if (s) next.push([s.from, `Your next shift is ${farDay(s.day)} at ${clockTime(s.b.start)}.`]);
+  if (c) next.push([c.from, `Your next class is ${farDay(c.day)}${c.day < addDays(t, 7) ? ` at ${clockTime(c.b.start)}` : ''}.`]);
+  const w = state.workouts.filter((x) => !x.done && x.date > t).sort(byWorkout)[0];
+  if (w) next.push([at(w.date, w.time || '12:00'), `Next up is ${lowerFirst(w.name)}, ${farDay(w.date)}${w.time ? ` at ${clockTime(w.time)}` : ''}.`]);
+  const a = state.assignments.filter((x) => isOpen(x) && dueAt(x) > now).sort((x, y) => dueAt(x) - dueAt(y))[0];
+  if (a) next.push([dueAt(a), a.exam ? `Your next exam is ${a.title}, ${farDay(a.due)}.` : `${a.title} is due ${farDay(a.due)}.`]);
+  next.sort((x, y) => x[0] - y[0]);
+  const had = all.length || state.workouts.some((x) => x.date === t) || state.assignments.some((x) => x.due === t);
+  out.push(had ? 'Nothing else is scheduled today.' : 'Nothing is scheduled today.');
+  out.push(next.length ? next[0][1] : 'Add your classes, shifts and to-dos, and your day shows up here.');
+  return out.join(' ');
+}
+const farDay = (day) => (day < addDays(today(), 7) ? whenLow(day) : longDay(day));
+
+/* The 24-hour dial. Minutes run clockwise from midnight at the bottom. */
+function dayDial() {
+  const t = today(), zero = at(t, '00:00'), end = at(addDays(t, 1), '00:00');
+  const min = (ms) => { if (ms <= zero) return 0; if (ms >= end) return 1440; const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
+  const PAGE = { class: ['school', 'school'], study: ['school', 'study'], shift: ['work', 'shift'] };
+  const ev = [];
+  for (const o of [...blocksOn(addDays(t, -1)), ...blocksOn(t)]) if (o.to > zero && o.from < end)
+    ev.push({ a: min(o.from), b: min(o.to), p: PAGE[o.b.kind][0], k: PAGE[o.b.kind][1], cls: o.b.kind === 'class', rank: { shift: 0, class: 2, study: 4 }[o.b.kind], label: o.b.kind === 'shift' ? 'Work' : o.b.kind === 'study' ? 'Study' : o.b.title, title: `${o.b.title}, ${blockTimes(o)}` });
+  for (const w of state.workouts) if (w.date === t && w.time) { const s = workoutSpan(w); ev.push({ a: min(s.from), b: min(s.to), p: 'gym', k: 'gym', rank: 3, label: w.name, title: `${w.name}, ${clockTime(w.time)}${w.mins ? `, ${hours(w.mins * 6e4)}` : ''}` }); }
+  for (const x of state.assignments) if (x.exam && x.due === t && x.time) { const a = min(dueAt(x)); ev.push({ a, b: Math.min(1440, a + 60), p: 'school', k: 'school', rank: 1, label: 'Exam', title: `${x.title}, ${clockTime(x.time)}` }); }
+  ev.sort((x, y) => x.a - y.a || y.b - x.b);
+  let last = -1; /* what overlaps goes on a second, thinner track */
+  for (const e of ev) { e.inner = e.a < last; if (!e.inner) last = e.b; }
+  const two = ev.some((e) => e.inner), arc = (e) => `<circle data-p="${e.p}" style="--k:var(--${e.k})" r="${e.inner ? 214 : 228}" pathLength="1440" stroke-width="${e.inner ? 6 : 16}" stroke-dasharray="${Math.max(6, e.b - e.a - 2)} 1440" stroke-dashoffset="${-e.a - 1}"><title>${esc(e.title)}</title></circle>`;
+
+  /* Names go inside the ring. Classes in a row share one name; a name with no room is left out, and hovering the arc still tells. */
+  const R = two ? 192 : 198, unit = 9.6 * (360 / (2 * Math.PI * R)) * 4, wide = (s) => Math.max(3, s.length) * unit / 2 + 8, names = [];
+  const cut = (s) => (s.length > 14 ? s.slice(0, 13).trimEnd() + '…' : s);
+  for (let i = 0; i < ev.length; i++) {
+    const e = ev[i], run = [e];
+    while (e.cls && ev[i + 1] && ev[i + 1].cls && ev[i + 1].a - run[run.length - 1].b <= 75) run.push(ev[++i]);
+    const stop = run[run.length - 1].b, text = run.length > 1 ? 'Classes' : cut(e.label);
+    names.push({ at: (e.a + stop) / 2, half: wide(text), text, rank: e.rank });
+  }
+  const kept = [];
+  for (const n of [...names].sort((x, y) => x.rank - y.rank)) if (!kept.some((k) => { const d = Math.abs(k.at - n.at); return Math.min(d, 1440 - d) < k.half + n.half; })) kept.push(n);
+  const label = (n) => { const deg = n.at / 4 - 180, low = Math.abs(((deg + 540) % 360) - 180) > 90; return `<text class="ev" transform="rotate(${(low ? deg + 180 : deg).toFixed(1)})" y="${low ? R + 13 : -R}">${esc(n.text)}</text>`; };
+
+  const wk = schoolWeek(), pay = periodPay(), g = gymWeek(), goal = gymGoal(), tasks = todaysTasks(), part = (n, of) => (of ? Math.min(1, n / of) * 92 : 0);
+  const goals = [['work', 'shift', part(pay.worked, pay.total), 4], ['school', 'school', part(wk.done, wk.all), 104], ['gym', 'gym', part(g.done.length, goal || g.all.length), 204], ['life', 'bills', part(tasks.filter(taskDone).length, tasks.length), 304]];
+  const now = min(Date.now()), hoursText = [[0, -243, '12p'], [175, -170, '3p'], [249, 5, '6p'], [175, 180, '9p'], [0, 254, '12a'], [-175, 180, '3a'], [-249, 5, '6a'], [-175, -170, '9a']];
+  const said = ev.length ? `Today on a 24-hour dial with noon at the top. ${ev.map((e) => e.title).join('. ')}.` : 'Today on a 24-hour dial. Nothing is scheduled.';
+  return `<svg viewBox="-300 -300 600 600" role="img" aria-label="${esc(said)}">
+    <circle r="352" stroke="var(--frame)" stroke-dasharray="180 40 6 40" opacity=".5"/><circle r="430" stroke="var(--frame)" stroke-dasharray="2 10" opacity=".55"/>
+    <g transform="rotate(90)">
+      <circle r="290" pathLength="400" stroke="var(--line)" stroke-width="6" stroke-dasharray="92 8" stroke-dashoffset="-4"/>
+      ${goals.filter((x) => x[2]).map(([p, k, n, off]) => `<circle data-p="${p}" style="--k:var(--${k})" r="290" pathLength="400" stroke-width="6" stroke-dasharray="${n.toFixed(1)} 400" stroke-dashoffset="${-off}"/>`).join('')}
+      <circle r="270" pathLength="96" stroke="var(--muted)" stroke-width="5" stroke-dasharray=".1 .9" stroke-dashoffset=".05" opacity=".55"/>
+      <circle r="268" pathLength="24" stroke="var(--ink)" stroke-width="10" stroke-dasharray=".05 .95" stroke-dashoffset=".025"/>
+      <circle r="228" stroke="var(--well)" stroke-width="16"/>
+      <circle r="228" pathLength="1440" stroke="var(--line)" stroke-width="16" stroke-dasharray="${now} 1440"/>
+      <circle r="228" pathLength="1440" stroke="var(--ink)" stroke-width="3" stroke-dasharray="${now} 1440" opacity=".6"/>
+      ${ev.map(arc).join('')}
+    </g>
+    <circle class="sp" r="184" stroke="var(--hud)" stroke-width="1.5" stroke-dasharray="1 7" opacity=".7"/>
+    <circle class="sp v" r="175" stroke="var(--hud)" stroke-width="3" stroke-dasharray="120 40 12 40" opacity=".45"/>
+    <g transform="rotate(${(now / 4 - 180).toFixed(1)})"><path d="M0-262V${two ? -206 : -212}" stroke="var(--ink)" stroke-width="1.5"/><path d="M17-228-12-217-6-228-12-239Z" fill="var(--ink)" transform="rotate(0)"/></g>
+    ${hoursText.map(([x, y, s]) => `<text x="${x}" y="${y}">${s}</text>`).join('')}
+    ${kept.map(label).join('')}</svg>`;
+}
+
+function renderDeck() {
+  if (!WIDE.matches) return;
+  if (!$('#dial')) $('#deck').innerHTML = `<div class="contents" id="deck-l"></div><div class="m">${[['', 'school', 'school'], [' w', 'work', 'shift'], [' f', 'gym', 'gym'], [' f w', 'life', 'bills']].map(([c, p, k]) => `<i class="lead${c}" data-p="${p}" style="--k:var(--${k})"></i>`).join('')}<div id="dial"><button type="button" id="big" class="n-slot" data-act="nova-open" aria-label="Open chat with NOVA" title="Open chat with NOVA"></button></div></div><div class="contents" id="deck-r"></div>`;
+  $('#deck-l').innerHTML = deckPanel('school', 'school', 'school', schoolPanel()) + deckPanel('work', 'work', 'shift', workPanel());
+  $('#deck-r').innerHTML = deckPanel('gym', 'gym', 'gym', gymPanel()) + deckPanel('life', 'life', 'bills', lifePanel());
+  renderDial();
+}
+function renderDial() {
+  const old = $('#dial > svg'), box = document.createElement('div');
+  box.innerHTML = dayDial();
+  if (old) old.replaceWith(box.firstChild); else $('#dial').prepend(box.firstChild);
+  drawLast(); showLit();
+}
+
+/* ---- Header, once a second ---- */
+let shownMinute = '';
+function renderTop() {
+  if (!WIDE.matches) return;
+  $('#top-clock').textContent = clockTime(`${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`);
+  $('#top-date').textContent = fmt(today(), { weekday: 'short', month: 'short', day: 'numeric' });
+  const sync = !cloud ? '' : syncState === 'on' && $('#sync-note').hidden ? 'Synced' : person || state.signedIn ? 'Not synced' : 'Sign in to sync';
+  $('#top-dot').hidden = !cloud; $('#top-dot').className = `dot${sync === 'Synced' ? ' on' : sync === 'Not synced' ? ' wait' : ''}`;
+  drawWeather();
+  const name = `Settings${sync ? `. ${sync}.` : ''}`; $('#top-set').title = name; $('#top-set').setAttribute('aria-label', name);
+}
+function tickDeck() {
+  if (!WIDE.matches || document.hidden) return;
+  const minute = new Date().toTimeString().slice(0, 5);
+  if (minute !== shownMinute) {
+    shownMinute = minute; renderTop();
+    if (!dlg.open) keepFocus(() => { if (state.view === 'home') renderDeck(); else if (state.view === 'work') renderShiftPage(); });
+  } else if (deckTo && state.view === 'home') {
+    if (deckTo <= Date.now()) return keepFocus(renderDeck);
+    const el = $('#deck-tick span'); if (el) el.textContent = leftText(deckTo - Date.now());
+  }
+}
+setInterval(tickDeck, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { shownMinute = ''; tickDeck(); } });
+
+/* ---- Work, Gym and Life pages ---- */
+const niceStep = (max) => [1, 2, 5, 10, 20, 50, 100].find((s) => max / s <= 8) || 200;
+function renderShiftPage() {
+  if (!WIDE.matches) return;
+  const t = today(), now = Date.now(), p = periodPay(), box = $('#work-period');
+  if (!$('#work-gauge')) box.innerHTML = '<h2 class="title gap-3">This pay period<small id="work-dates" class="nums ml-auto text-sm font-normal text-muted"></small></h2><div id="work-gauge"></div><div id="work-rows"></div>';
+  box.querySelector('h2').firstChild.textContent = p.known ? 'This pay period' : 'This week';
+  $('#work-dates').textContent = periodText(p.period);
+  const max = Math.max(1, Math.ceil(p.total));
+  drawGauge($('#work-gauge'), { value: p.total ? p.worked : null, max: p.total ? max : 20, step: niceStep(p.total ? max : 20), text: p.total ? `${num1(p.worked)} h` : '–', label: p.total ? `${num1(p.worked)} of ${num1(p.total)} hours worked` : 'No shifts yet', color: 'var(--shift)' });
+  const kv = (a, b, sub) => `<div class="kv"><span>${a}${sub ? `<span class="nums block text-sm text-muted">${sub}</span>` : ''}</span><b class="nums">${b}</b></div>`;
+  $('#work-rows').innerHTML = `<p class="mb-3 text-center text-sm text-muted">${p.total ? `worked of ${num1(p.total)} scheduled` : 'No shifts scheduled yet'}</p>
+    ${p.hasPay ? kv(p.salary ? 'Pay each period' : 'Expected pay', money(p.gross), p.salary ? '' : p.total ? `${num1(p.total)} hours at ${money(p.rate)}${p.ot ? `, ${num1(p.ot)} of them overtime` : ''}` : `${money(p.rate)} an hour`) + (p.net ? kv('Take-home, about', money(p.net)) : '')
+      : `<div class="kv"><span>Expected pay</span><button class="add" data-act="pay-details">Add your pay</button></div>`}
+    ${p.known ? '' : `<div class="kv"><span class="text-sm text-muted">Pay periods need a start date.</span><button class="add" data-act="pay-start">Set the date</button></div>`}`;
+
+  const first = weekStart(t), rows = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+    const day = addDays(first, i), zero = at(day, '00:00'), next = at(addDays(day, 1), '00:00');
+    const bars = [...blocksOn(addDays(day, -1)), ...blocksOn(day)].filter((o) => o.b.kind === 'shift' && o.to > zero && o.from < next).map((o) => { const a = (Math.max(o.from, zero) - zero) / (next - zero) * 100, b = (Math.min(o.to, next) - zero) / (next - zero) * 100; return `<i style="left:${a.toFixed(2)}%;width:${(b - a).toFixed(2)}%"></i>`; }).join('');
+    return `<span class="${day === t ? 'now' : ''}">${fmt(day, { weekday: 'short' })}</span><div>${bars}</div>`;
+  }).join('');
+  const list = blocksFrom(addDays(t, -1), 30).filter((o) => o.b.kind === 'shift' && o.to > now), shown = list.slice(0, 6);
+  $('#work-shifts').innerHTML = `<h2 class="title">Shifts<button class="add" data-act="add-shift" data-date="${t}">+ Shift</button></h2>
+    <div class="weekbars" aria-hidden="true">${rows}</div>
+    ${shown.length ? `<ul>${shown.map((o) => blockRow(o, true)).join('')}</ul>${list.length > shown.length ? `<p class="mt-3 text-sm text-muted">And ${list.length - shown.length} more in the next month. <button class="text-link" data-go="schedule">See the schedule</button></p>` : ''}` : '<p class="mt-2 text-muted">No shifts in the next month. Add one to see your hours and pay.</p>'}`;
+}
+let gymAll = false;
+function renderGym() {
+  if (!WIDE.matches) return;
+  const t = today(), wk = gymWeek(), goal = gymGoal(), n = wk.done.length, max = Math.max(goal || 7, n);
+  $('#gym-goal').textContent = goal ? 'Change goal' : 'Set a goal';
+  drawGauge($('#gym-gauge'), { value: n, max, step: niceStep(max), text: goal ? `${n} of ${goal}` : String(n), label: goal ? `${n} of ${goal} workouts done this week` : `${plural(n, 'workout')} done this week`, color: 'var(--gym)' });
+  $('#gym-week').innerHTML = `<p class="mb-2 text-center text-sm text-muted">${goal || n !== 1 ? 'workouts' : 'workout'} done</p>${weekDots()}
+    <div class="kv"><span>Time</span><b>${wk.mins ? hours(wk.mins * 6e4) : 'None logged'}</b></div><div class="kv"><span>Miles</span><b class="nums">${wk.miles ? +wk.miles.toFixed(2) : 'None logged'}</b></div>`;
+  const plan = state.workouts.filter((w) => !w.done && w.date >= addDays(t, -7)).sort(byWorkout), done = state.workouts.filter((w) => w.done).sort((a, b) => byWorkout(b, a));
+  const old = state.workouts.filter((w) => !w.done && w.date < addDays(t, -7)).sort((a, b) => byWorkout(b, a)), rest = [...done, ...old], shown = gymAll ? rest : rest.slice(0, 6);
+  $('#gym-list').innerHTML = !state.workouts.length ? '<p class="mt-1 text-muted">No workouts yet. Plan your next one, or log one you’ve done.</p>'
+    : `${plan.length ? `<ul>${plan.map((w) => workoutRow(w, 'g')).join('')}</ul>` : '<p class="mt-1 text-muted">Nothing planned.</p>'}
+      ${rest.length ? `<h3 class="mt-5 text-sm font-bold text-muted">Earlier</h3><ul>${shown.map((w) => workoutRow(w, 'g')).join('')}</ul>${rest.length > 6 ? `<button class="quiet mt-2" id="gym-more" data-act="gym-all">${gymAll ? 'Show fewer' : `Show all ${rest.length}`}</button>` : ''}` : ''}`;
+  const weeks = [7, 6, 5, 4, 3, 2, 1, 0].map((i) => gymWeek(addDays(wk.first, -7 * i))), top = Math.max(goal, 4, ...weeks.map((w) => w.done.length));
+  $('#gym-weeks').innerHTML = `<div class="cols">${weeks.map((w, i) => `<span><b>${w.done.length}</b><i style="--h:${Math.round((w.done.length / top) * 78)}%"></i>${i === 7 ? 'This week' : fmt(w.first, { month: 'short', day: 'numeric' })}</span>`).join('')}</div>`;
+}
+function renderLife() {
+  if (!WIDE.matches) return;
+  const tasks = todaysTasks(), left = tasks.filter((k) => !taskDone(k)).length;
+  $('#life-tasks').innerHTML = `<h2 class="title">To do<button class="add" data-act="add-task">+ Task</button></h2>
+    ${tasks.length ? `<ul>${tasks.map((k) => taskRow(k, 'l')).join('')}</ul><p class="mt-3 text-sm text-muted">${left ? `${left} left. Unfinished tasks carry over to tomorrow.` : 'All done for today.'}</p>` : '<p class="text-muted">No tasks for today.</p>'}`;
+}
+function toPay(id) {
+  const go = () => { const el = $(id); el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); };
+  if (state.view === 'work') go(); else { goTo('work'); setTimeout(go, calm ? 0 : 260); }
+}
+Object.assign(ACT, {
+  'add-task': newTaskForm,
+  'add-workout': (el) => workoutForm(null, el.dataset.date),
+  'edit-workout': (el) => workoutForm(find('workouts', el.dataset.id)),
+  'toggle-workout': (el) => { const w = find('workouts', el.dataset.id); w.done = !w.done; commit(); },
+  'gym-goal': goalForm,
+  'gym-all': () => { gymAll = !gymAll; renderGym(); $('#gym-more')?.focus({ preventScroll: true }); },
+  'pay-details': () => toPay(state.pay.mode === 'salary' ? '#pay-salary' : '#pay-rate'),
+  'pay-start': () => toPay('#pay-start')
+});
+
+/* ============================================================
+   9. NOVA's chat. NOVA is a small program on this computer that
+      answers questions about the planner. It's off until you turn it
+      on, on wide windows only, and it can only read. With each question
+      it gets forNova(), a list of what it may know: no email, no
+      apartment, no Canvas links, no notes and no account details.
+      What NOVA writes is shown as plain text, never as HTML.
+   ============================================================ */
+const NOVA_AT = 'http://127.0.0.1:8127', CHAT = KEY + '-chat', CHAT_MAX = 50;
+const NOVA_PAGE = { overview: 'home', school: 'school', work: 'work', gym: 'gym', life: 'life', schedule: 'schedule', map: 'map', focus: 'focus', settings: 'settings' };
+const PAGE_NAME = { home: 'Overview', school: 'School', work: 'Work', gym: 'Gym', life: 'Life', schedule: 'Schedule', map: 'Campus map', focus: 'Focus', settings: 'Settings' };
+/* What NOVA looked at: the cards that light up, and the page it offers. */
+const NOVA_LOOK = {
+  due: [['due', 'school'], 'school'], classes: [['classes', 'gpa', 'school'], 'school'], gpa: [['gpa', 'school'], 'school'],
+  shifts_and_pay: [['shifts', 'pay', 'work'], 'work'], bills: [['bills', 'life'], 'life'], todos: [['todo', 'life'], 'life'],
+  workouts: [['gymweek', 'gymlist', 'gym'], 'gym'], schedule: [[], 'schedule'], free_time: [[], 'schedule']
+};
+$('#card-classes').dataset.card = 'classes'; billCards[0].dataset.card = billCards[1].dataset.card = 'bills';
+const NOVA_ASK = {
+  home: ['What’s due this week?', 'When do I work next?', 'Where’s my free time today?'], school: ['What’s due this week?', 'How is my GPA?'],
+  work: ['When do I work next?', 'How much will I make?'], gym: ['How is my gym week?', 'Where’s my free time today?'],
+  life: ['What’s left to do today?', 'Which bills are coming up?'], schedule: ['What’s on my schedule today?', 'Where’s my free time today?']
+};
+const NOVA_SAYS = {
+  key: 'OpenAI refused NOVA’s key. Check the key in NOVA’s folder, then close NOVA’s window and open Start NOVA again.',
+  no_key: 'NOVA doesn’t have an OpenAI key yet. Add one in NOVA’s folder, then open Start NOVA again.',
+  credit: 'Your OpenAI account has no credit left. Add some on OpenAI’s website, then ask again.',
+  busy_openai: 'OpenAI is busy right now. Try again in a minute.',
+  slow: 'That took too long, so NOVA stopped. Try again, or ask something smaller.',
+  internet: 'NOVA can’t reach the internet. Check your connection, then ask again.',
+  model: 'Your OpenAI account can’t use the model NOVA is set to.',
+  busy: 'NOVA is still busy with another question. Try again in a moment.',
+  limit: 'You’ve reached NOVA’s limit of 100 questions a day. It starts over tomorrow.',
+  too_long: 'That message is too long for NOVA. Try a shorter one.', too_big: 'Your planner is too large for NOVA to read.',
+  refused: 'NOVA doesn’t take questions from this web address.',
+  gone: 'The connection to NOVA broke off. Your question is kept, so you can send it again.',
+  failed: 'Something went wrong in NOVA. Try asking again.'
+};
+const NOVA_FACTS = `<li>NOVA runs on this computer.</li><li>The parts of your planner a question needs go to OpenAI.</li>
+  <li>A question costs a few cents or less on your OpenAI account.</li><li>NOVA can read your planner but can’t change it.</li>`;
+
+/* ---- What NOVA may know ---- */
+function forNova() {
+  const t = today(), clock = new Date(), month = t.slice(0, 7), near = (list, day) => list.map((x) => [Math.abs(dayGap(t, day(x))), x]).sort((a, b) => a[0] - b[0]).slice(0, 400).map((x) => x[1]);
+  /* Web and email addresses stay here, even when they're part of a name. */
+  const bare = (s, n = 120) => [...String(s ?? '').replace(/\b[a-z][a-z\d+.-]*:\/\/\S+|\bwww\.\S+|\bmailto:\S+/gi, '').replace(/[^\s@<>(),;]+@[^\s@<>(),;]+/g, '').replace(/\s+/g, ' ').trim()].slice(0, n).join('') || undefined;
+  const cents = (n) => Math.round(n * 100) / 100, span = (n) => +n.toFixed(4);
+
+  let first = addDays(t, -35), last = addDays(t, 130), blocks = blocksFrom(first, 166);
+  if (blocks.length > 800) { last = addDays(blocks[800].day, -1); blocks = blocks.filter((o) => o.day <= last); }
+  let bills = [], far = 6;
+  do { bills = []; for (let i = -3; i <= far; i++) bills.push(...billsFor(addMonths(month, i))); } while (bills.length > 300 && far-- > 0);
+  const billsFrom = addMonths(month, -3), billsTo = addMonths(month, Math.max(0, far));
+  bills = [...unpaidBefore(month).filter((o) => o.ym < billsFrom), ...bills].slice(0, 300);
+
+  const p = state.pay, now = periodPay(t), prior = [parseFloat(state.prior.gpa), parseFloat(state.prior.credits)], known = prior[0] >= 0 && prior[0] <= 4.33 && prior[1] > 0;
+  const period = (which, o) => ({ which, from: o.period[0], to: o.period[1], known: o.known, shifts: o.shifts.length, hours: span(o.total), worked: span(o.worked), overtime: span(o.ot), gross: o.hasPay ? cents(o.gross) : undefined, takeHome: o.net ? cents(o.net) : undefined });
+  const meets = (c) => meetings(c).map((g) => `${joinAnd(g.map((b) => (b.weekly ? fmt(b.date, { weekday: 'long' }) : longDay(b.date))))} ${clockTime(g[0].start)} to ${clockTime(g[0].end)}${g[0].room ? `, ${g[0].room}` : ''}`).join('; ');
+  const grade = parseFloat(state.goal && state.goal.gpa), guess = whatIfOn;
+  let goal = '';
+  if (grade > 0) { whatIfOn = false; try { goal = `The goal is a ${grade.toFixed(2)} GPA. ${new DOMParser().parseFromString(goalText(), 'text/html').body.textContent}`; } finally { whatIfOn = guess; } }
+
+  return {
+    now: { date: t, time: `${pad(clock.getHours())}:${pad(clock.getMinutes())}` },
+    ranges: { events: [first, last], bills: [`${billsFrom}-01`, `${billsTo}-${pad(lastDay(billsTo))}`] },
+    classes: state.courses.slice(0, 40).map((c) => ({ name: bare(titleOf(c), 80), credits: parseFloat(c.credits) > 0 ? parseFloat(c.credits) : null, grade: c.grade, whatIf: c.whatIf, meets: bare(meets(c), 200) })),
+    gpa: { priorGpa: known ? prior[0] : undefined, priorCredits: known ? prior[1] : undefined, goal },
+    due: near(state.assignments, (a) => a.due).map((a) => ({ title: bare(a.title) || 'Untitled', class: bare(className(a), 80), date: a.due, time: a.time || undefined, exam: !!a.exam, room: bare(a.room, 60), done: !!a.done, over: examOver(a), studyGoal: a.study, studyPlanned: state.blocks.some((b) => b.for === a.id) ? span(spent(studyBlocks(a)) / 36e5) : undefined })),
+    events: blocks.map((o) => ({ kind: o.b.kind, title: bare(o.b.title), room: bare(o.b.room, 60), date: o.day, start: o.b.start, end: o.b.end })),
+    pay: { rate: now.rate || undefined, salary: now.salary, periods: [period('last', periodPay(addDays(now.period[0], -1))), period('this', now), period('next', periodPay(addDays(now.period[1], 1)))] },
+    bills: bills.map((o) => ({ name: bare(o.b.name, 80) || 'Unnamed bill', date: o.date, amount: o.amount, paid: o.paid })),
+    todos: todaysTasks().slice(0, 200).map((k) => ({ text: bare(k.text) || 'Untitled', priority: k.priority, daily: !!k.daily, done: taskDone(k) })),
+    gymGoal: gymGoal() || undefined,
+    workouts: near(state.workouts, (w) => w.date).map((w) => ({ name: bare(w.name, 80) || 'Workout', date: w.date, time: w.time, mins: w.mins, miles: w.miles, done: !!w.done }))
+  };
+}
+
+/* ---- The conversation: this browser only, never synced and never in a backup ---- */
+let chat = readChat() || [], chatOpen = false, chatPeek = false; /* open over the dial; opened before NOVA is turned on */
+function readChat() {
+  try {
+    const l = JSON.parse(localStorage.getItem(CHAT) || '[]');
+    return (Array.isArray(l) ? l : []).filter((m) => m && ['me', 'nova', 'note'].includes(m.who) && typeof m.text === 'string' && m.text).slice(-CHAT_MAX)
+      .map((m) => ({ who: m.who, text: m.text.slice(0, 8000), at: +m.at || 0, go: Object.hasOwn(PAGE_NAME, m.go) ? m.go : undefined }));
+  } catch (e) { return null; }
+}
+function saveChat() { if (erased) return; try { if (chat.length) localStorage.setItem(CHAT, JSON.stringify(chat)); else localStorage.removeItem(CHAT); } catch (e) {} }
+function say(who, text, go) { chat = [...(readChat() || chat), { who, text, at: Date.now(), go }].slice(-CHAT_MAX); saveChat(); }
+function dropChat() { stopNova(true); chat = []; chatOpen = false; drawChat(); }
+/* Only questions that got an answer go along with the next one. */
+const pastTalk = () => chat.flatMap((m, i) => (m.who === 'nova' && chat[i - 1]?.who === 'me' ? [chat[i - 1], m] : [])).slice(-12).map((m) => ({ who: m.who, text: m.text }));
+
+/* ---- Reaching NOVA. Nothing here runs before NOVA is turned on. ---- */
+const finePointer = matchMedia('(any-pointer: fine)');
+const chatHere = () => WIDE.matches && !published && /^https?:$/.test(location.protocol) && finePointer.matches && !onApple && !/Android/.test(navigator.userAgent);
+let link = '', asking = false, linkAt = 0, looking = null, novaInfo = {}, weather = null, run = null;
+const novaFetch = (path, opts) => fetch(NOVA_AT + path, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', targetAddressSpace: 'loopback', ...opts });
+/* Chrome asks before a website may reach a program on this computer. Browsers that don't ask don't know the name. */
+async function mayReach() {
+  if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return 'granted';
+  try { return (await navigator.permissions.query({ name: 'loopback-network' })).state; } catch (e) { return 'unknown'; }
+}
+const wantsNova = () => state.nova && chatHere() && !walled();
+function findNova(pressed) {
+  if (!wantsNova() || run) return Promise.resolve();
+  return looking || (looking = lookForNova(pressed).finally(() => { looking = null; drawChat(); }));
+}
+async function lookForNova(pressed) {
+  linkAt = Date.now();
+  if (link !== 'ready') { link = 'checking'; drawChat(); }
+  const may = await mayReach();
+  if (may === 'denied') { link = 'blocked'; return; }
+  if (may === 'prompt' && !pressed) { link = 'ask'; return; }
+  if (may === 'prompt') { asking = true; drawChat(); }
+  try {
+    const r = await novaFetch('/status', may === 'prompt' ? {} : { signal: AbortSignal.timeout(4000) }), s = await r.json();
+    if (!r.ok || s.app !== 'nova-chat') throw new Error('not NOVA');
+    novaInfo = s; link = 'ready'; linkAt = Date.now(); getWeather();
+  } catch (e) {
+    const now = await mayReach();
+    link = now === 'denied' ? 'blocked' : now === 'prompt' ? 'ask' : now === 'unknown' ? 'lost' : 'off';
+  } finally { asking = false; }
+}
+addEventListener('focus', () => { if (Date.now() - linkAt > 5000) findNova(); });
+finePointer.addEventListener('change', () => drawChat());
+
+/* The weather comes from NOVA too. This page never calls a weather site. */
+async function getWeather() {
+  if (weather && Date.now() - weather.at < 6e5) return;
+  try {
+    const r = await novaFetch('/weather', { signal: AbortSignal.timeout(15000) }), w = await r.json();
+    if (!r.ok || typeof w.temperature !== 'string') return;
+    weather = { at: Date.now(), ...w };
+  } catch (e) { return; }
+  drawWeather();
+}
+function drawWeather() {
+  const w = weather, on = !!w && link === 'ready' && wantsNova() && Date.now() - w.at < 72e5, el = $('#top-wx');
+  el.hidden = !on;
+  if (!on) return;
+  el.innerHTML = `<b>${esc(w.temperature)}</b><small>${esc(w.conditions || '')}</small>`;
+  el.title = [w.city, w.high && w.low && `high ${w.high}, low ${w.low}`].filter(Boolean).join(': ');
+}
+
+/* ---- Asking ---- */
+const openWords = /^(?:please )?(?:open|go to|switch to|take me to)(?: up)?(?: the| my)? ([a-z ]+?)(?: page| tab| section)?(?: please)?[.!]?$/i;
+const pageWords = { ...NOVA_PAGE, home: 'home', dashboard: 'home', 'campus map': 'map', 'focus timer': 'focus', timer: 'focus', calendar: 'schedule', money: 'life', bills: 'life' };
+const held = new Set(); /* questions waiting for the connection */
+async function askNova(text) {
+  const q = (text.toWellFormed ? text.toWellFormed() : text).trim().slice(0, 2000), named = q.match(openWords)?.[1].toLowerCase(), page = named && Object.hasOwn(pageWords, named) && pageWords[named];
+  if (!q || run) return;
+  if (page && (page !== 'map' || hasMap)) { /* free, and it works right away */
+    say('me', q); say('note', `Opened ${PAGE_NAME[page]}.`); $('#n-said').textContent = `Opened ${PAGE_NAME[page]}.`;
+    goTo(page); return drawChat();
+  }
+  if (link !== 'ready') {
+    if (held.has(q)) return; /* pressed again while still connecting */
+    held.add(q); await findNova(); held.delete(q);
+    if (link !== 'ready' || run) { if (!$('#n-q').value) $('#n-q').value = q; return drawChat(); }
+  }
+  const r = run = { q, text: '', code: '', ctl: new AbortController() }, past = pastTalk();
+  say('me', q); $('#n-said').textContent = ''; clearTimeout(unlight); lightUp([]); drawChat(true);
+  const late = setTimeout(() => { r.code = 'slow'; r.ctl.abort(); }, 6e4);
+  try {
+    const res = await novaFetch('/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: q, history: past, planner: forNova() }), signal: r.ctl.signal });
+    if (!res.ok) r.code = (await res.json().catch(() => ({}))).error || 'failed';
+    else {
+      const from = res.body.getReader(), words = new TextDecoder();
+      for (let rest = ''; ;) {
+        const { value, done } = await from.read();
+        rest += done ? '' : words.decode(value, { stream: true });
+        const lines = rest.split('\n'); rest = lines.pop();
+        for (const l of lines) if (l && !r.stopped) heard(r, JSON.parse(l));
+        if (done) break;
+      }
+      if (!r.done && !r.code) r.code = 'gone';
+    }
+  } catch (e) { if (!r.stopped && !r.code) { r.code = e instanceof TypeError ? 'gone' : 'failed'; r.ctl.abort(); } }
+  clearTimeout(late);
+  if (r.dropped) return;
+  run = null; finishAnswer(r);
+}
+function heard(r, o) {
+  if (o.t === 'look' && Object.hasOwn(NOVA_LOOK, o.v)) { r.go = NOVA_LOOK[o.v][1]; r.cards = [...(r.cards || []), ...NOVA_LOOK[o.v][0]]; lightUp(r.cards); }
+  else if (o.t === 'open' && Object.hasOwn(NOVA_PAGE, o.v) && (o.v !== 'map' || hasMap)) { if (!dlg.open) goTo(NOVA_PAGE[o.v]); }
+  else if (o.t === 'text' && typeof o.v === 'string') { r.text = (r.text + o.v).slice(0, 8000); orb.hit = 1; if (!r.frame) r.frame = requestAnimationFrame(() => { r.frame = 0; if (run === r) drawChat(); }); }
+  else if (o.t === 'again') { r.text = ''; drawChat(); }
+  else if (o.t === 'cut') r.cut = true;
+  else if (o.t === 'done') r.done = true;
+  else if (o.t === 'error') r.code = String(o.code);
+}
+function finishAnswer(r) {
+  const text = r.text.trim(), note = r.stopped ? 'Stopped.' : r.code ? (Object.hasOwn(NOVA_SAYS, r.code) ? NOVA_SAYS[r.code] : NOVA_SAYS.failed) : r.cut ? 'That answer got too long, so NOVA ended it here.' : text ? '' : NOVA_SAYS.failed;
+  if (text) say('nova', text, r.go);
+  if (note) say('note', note);
+  if (r.code === 'gone' && !$('#n-q').value) $('#n-q').value = r.q;
+  $('#n-said').textContent = [text, note].filter(Boolean).join(' ');
+  clearTimeout(unlight); unlight = setTimeout(() => lightUp([]), 5000);
+  drawChat();
+  if (r.code === 'gone') { link = 'checking'; findNova(); }
+}
+/* Closing the connection makes NOVA stop too, and NOVA then ends its request to OpenAI. */
+function stopNova(drop) {
+  if (!run) return;
+  run.stopped = true; run.dropped = drop; run.ctl.abort();
+  if (drop) { run = null; lightUp([]); }
+}
+
+/* ---- The cards NOVA is talking about ---- */
+let lit = [], unlight = null;
+function lightUp(cards) { lit = cards; showLit(); }
+function showLit() {
+  let any = false;
+  document.querySelectorAll('#app :is([data-card], [data-p])').forEach((el) => { const on = lit.includes(el.dataset.card || el.dataset.p); el.classList.toggle('lit', on); any = any || on; });
+  $('#app').classList.toggle('point', any);
+}
+
+/* ---- Drawing ---- */
+const novaMode = () => (!state.nova ? 'setup' : run ? (run.text ? 'answer' : 'think') : link === 'ready' || link === 'checking' || !link ? 'idle' : 'off');
+const chatShape = () => (!chatHere() ? 'none' : state.view === 'home' ? (chatOpen ? 'open' : 'dock') : (state.nova ? !state.chatShut : chatPeek) ? 'side' : 'mini');
+const NOVA_WHY = {
+  setup: ['Not turned on', 'NOVA can answer questions about your planner in a typed chat.', 'Turn on NOVA'],
+  off: ['Not running', 'NOVA isn’t running on this computer. Open Start NOVA, then try again.', 'Try again'],
+  lost: ['Not connected', 'Can’t reach NOVA. Open Start NOVA on this computer, or use Chrome or Edge, then try again.', 'Try again'],
+  blocked: ['Blocked', 'Your browser is blocking NOVA. Click the icon left of the web address, turn on “Apps on device”, then try again.', 'Try again'],
+  ask: ['Needs your OK', 'Your browser will ask if this page may access other apps on this device. That’s NOVA. Choose Allow.', 'Continue']
+};
+let drawn = '', lastDark = null;
+function drawChat(toEnd) {
+  if (erased) return;
+  const app = $('#app'), shape = chatShape();
+  if (state.view !== 'home') chatOpen = false;
+  if (walled() && run) stopNova(true);
+  if (!link && wantsNova() && !looking) findNova();
+  const mode = novaMode(), last = [...chat].reverse().find((m) => m.who !== 'me'), text = (s, v) => { const el = $(s); if (el.textContent !== v) el.textContent = v; };
+  if (app.dataset.chat !== shape) toEnd = true; /* a hidden conversation forgets how far it was scrolled */
+  app.dataset.chat = shape; app.dataset.nova = mode;
+  $('#nova').classList.toggle('du', shape === 'open' || shape === 'side');
+  $('#nova').setAttribute('aria-label', shape === 'none' ? 'Today in one line' : 'Chat with NOVA');
+  drawLast(); drawWeather(); drawNovaCard(); showLit();
+  if (shape !== 'none') {
+    const why = NOVA_WHY[mode === 'setup' ? 'setup' : link] || NOVA_WHY.off, off = mode === 'setup' || mode === 'off';
+    text('#n-state', off ? why[0] : mode === 'think' ? 'Thinking' : mode === 'answer' ? 'Answering' : link === 'ready' ? (novaInfo.test ? 'Ready, test mode' : 'Ready') : asking ? 'Choose Allow in your browser' : 'Connecting');
+    if (off) { text('#n-why', why[1]); text('#n-again', why[2]); }
+    const asked = run ? run.q : fresh() && chat[chat.length - 1].who !== 'me' ? [...chat].reverse().find((m) => m.who === 'me')?.text : '';
+    text('#n-you', asked ? `You: ${asked}` : '');
+    text('#n-send', run ? 'Stop' : 'Send');
+    $('#n-clear').hidden = !chat.length || !!run;
+    drawChips(!run && fresh() && last && last.go && last.go !== state.view ? last.go : '');
+    drawLog(toEnd);
+    /* A long answer opens the conversation by itself, once. */
+    const el = $('#nova-last'), key = run || last;
+    if (shape === 'dock' && key && (run ? run.text : fresh() && last.at > Date.now() - 2000) && !key.folded && el.scrollHeight > el.clientHeight + 4) { key.folded = true; chatOpen = true; return drawChat(true); }
+  }
+  placeOrb();
+}
+/* An answer stays under the dial for ten minutes. Then the line about today comes back. */
+const fresh = () => { const m = chat[chat.length - 1]; return !!m && Date.now() - m.at < 6e5 && Date.now() >= m.at - 6e4; };
+const WAITING = '<span class="n-wait" role="img" aria-label="NOVA is thinking"><i></i><i></i><i></i></span>';
+function drawLast() {
+  const el = $('#nova-last'), here = chatHere();
+  if (here && run && !run.text) { if (!el.querySelector('.n-wait')) el.innerHTML = WAITING; return; }
+  const last = here && fresh() && [...chat].reverse().find((m) => m.who !== 'me'), says = here && run ? run.text : last ? last.text : greeting();
+  if (el.textContent !== says || el.firstElementChild) el.textContent = says;
+}
+function drawChips(go) {
+  const list = NOVA_ASK[state.view] || NOVA_ASK.schedule, box = $('#n-chips'), dock = state.view === 'home' && !chatOpen, sign = JSON.stringify([go, list, dock]);
+  if (box.dataset.sign !== sign) {
+    box.dataset.sign = sign;
+    box.innerHTML = (go && dock ? `<button type="button" data-go="${go}">Open ${PAGE_NAME[go]}</button>` : '') + list.slice(0, go && dock ? 2 : 3).map((q) => `<button type="button" data-act="nova-chip">${q}</button>`).join('');
+  }
+  box.querySelectorAll('button').forEach((b) => { b.disabled = !!run; });
+}
+function drawLog(toEnd) {
+  const box = $('#n-log'), low = toEnd || box.scrollHeight - box.scrollTop - box.clientHeight < 60, last = chat[chat.length - 1];
+  const go = !run && last ? [...chat].reverse().find((m) => m.who === 'nova' && m.at >= last.at - 50) : null, offer = go && go.go && go.go !== state.view ? go.go : '';
+  const sign = JSON.stringify([chat.length, last && last.at, chat[0] && chat[0].at, offer, !!run, !chat.length && greeting()]);
+  if (sign !== drawn) {
+    drawn = sign;
+    const p = (cls, text) => { const el = document.createElement('div'); el.className = cls; el.textContent = text; return el; }, parts = [];
+    if (!chat.length) { const hero = p('n-hero', ''); hero.innerHTML = '<span id="n-hero"></span>'; parts.push(hero, p('n-it', greeting())); }
+    for (const m of chat) parts.push(p(m.who === 'me' ? 'n-me' : m.who === 'nova' ? 'n-it' : 'n-note', m.text));
+    if (offer) { const b = document.createElement('button'); b.type = 'button'; b.className = 'n-go'; b.dataset.go = offer; b.textContent = `Open ${PAGE_NAME[offer]}`; parts[chat.lastIndexOf(go)].append(b); }
+    if (run) { const el = p('n-it', ''); el.id = 'n-now'; el.innerHTML = WAITING; parts.push(el); }
+    box.replaceChildren(...parts);
+  }
+  if (run && run.text) $('#n-now').textContent = run.text;
+  else if (run && !$('#n-now .n-wait')) $('#n-now').innerHTML = WAITING;
+  if (low) box.scrollTop = box.scrollHeight;
+}
+function drawNovaCard() {
+  const el = $('#set-nova');
+  el.hidden = !chatHere();
+  if (el.hidden) return;
+  const now = !state.nova ? 'Off on this computer.' : `On for this computer. ${link === 'ready' ? 'NOVA is running.' : link === 'checking' || !link ? 'Connecting…' : (NOVA_WHY[link] || NOVA_WHY.off)[1]}`;
+  const sign = JSON.stringify([now, state.nova, !!chat.length]);
+  if (el.dataset.sign === sign) return;
+  el.dataset.sign = sign;
+  el.innerHTML = `<h2 class="title">NOVA</h2><p>NOVA answers questions about your planner in a typed chat. <b>${now}</b></p>
+    <ul class="mt-3 space-y-1 text-sm text-muted">${NOVA_FACTS}<li>Your chat stays in this browser. It isn’t synced or backed up.</li><li>OpenAI doesn’t store the chat for later, but may keep requests for up to 30 days to check for misuse.</li></ul>
+    <div class="mt-4 flex flex-wrap gap-3">${state.nova ? '<button id="set-nova-btn" class="btn-line" data-act="nova-off">Turn off NOVA</button>' : '<button id="set-nova-btn" class="btn-solid" data-act="nova-setup">Turn on NOVA</button>'}${chat.length ? '<button class="btn-line" data-act="nova-clear">Clear chat</button>' : ''}</div>`;
+}
+
+/* ---- What the chat's buttons do ---- */
+const toBox = () => { const el = novaMode() === 'setup' || novaMode() === 'off' ? $('#n-again') : $('#n-q'); el.focus({ preventScroll: true }); };
+Object.assign(ACT, {
+  'nova-open': () => { if (state.view === 'home') chatOpen = true; else if (state.nova) { state.chatShut = false; save(); } else chatPeek = true; drawChat(true); toBox(); },
+  'nova-fold': () => {
+    if (state.view === 'home') { chatOpen = false; const m = run || [...chat].reverse().find((x) => x.who !== 'me'); if (m) m.folded = true; }
+    else if (state.nova) { state.chatShut = true; save(); } else chatPeek = false;
+    drawChat(); if (state.view === 'home') toBox(); else $('#n-small').focus({ preventScroll: true });
+  },
+  'nova-clear': () => {
+    if (run) return;
+    const old = chat; chat = []; saveChat(); drawChat();
+    toast('Chat cleared.', { label: 'Undo', run: () => { chat = [...old, ...(readChat() || [])].slice(-CHAT_MAX); saveChat(); drawChat(true); } });
+    if (state.view !== 'settings' || document.activeElement === document.body) toBox();
+  },
+  'nova-chip': (el) => { const q = el.textContent; toBox(); askNova(q); },
+  'nova-again': () => { if (!state.nova) ACT['nova-setup'](); else findNova(true).then(() => { if (document.activeElement === document.body) toBox(); }); },
+  'nova-setup': () => openDialog('Turn on NOVA', `<ul class="list-disc space-y-2 pl-5">${NOVA_FACTS}<li>Your browser may ask if this page may access other apps on this device. That’s NOVA, so choose Allow.</li></ul>
+    <div class="mt-5 flex gap-3"><button class="btn-line flex-1" data-act="close">Not now</button><button class="btn-solid flex-1" data-act="nova-on">Turn on NOVA</button></div>`),
+  'nova-on': () => { dlg.close(); state.nova = true; state.chatShut = false; link = ''; save(); findNova(true).then(() => { if (state.view !== 'settings') toBox(); }); drawChat(); },
+  'nova-off': () => { stopNova(true); state.nova = false; chatPeek = false; link = ''; weather = null; save(); drawChat(); $('#set-nova-btn')?.focus({ preventScroll: true }); }
+});
+$('#n-ask').addEventListener('submit', (e) => { e.preventDefault(); if (run) return stopNova(); const q = $('#n-q').value; if (!q.trim()) return; $('#n-q').value = ''; askNova(q); });
+$('#n-q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!run) $('#n-ask').requestSubmit(); } });
+$('#nova').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#app').dataset.chat === 'open') ACT['nova-fold'](); });
+addEventListener('storage', (e) => { if (e.key === CHAT && !run) { chat = readChat() || chat; drawChat(); } });
+
+/* ---- NOVA's sphere. It turns slowly when ready, faster while thinking, pulses as words appear and rests when NOVA is off. ---- */
+const orb = { el: $('#orb'), pen: $('#orb').getContext('2d'), at: null, to: null, now: [.16, .018, .7], level: 0, hit: 0, turn: 0, time: 0, last: 0, on: false, rgb: '' };
+const orbMesh = (n, reach) => {
+  const P = [], L = [];
+  for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963; P.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1], P[i][2] - P[j][2]) < reach) L.push([i, j]);
+  return { P, L };
+};
+let orbBig = null, orbSmall = null;
+const ORB = { idle: [.16, .018, .7], think: [1.7, .01, .6], answer: [.34, .03, .72], off: [0, 0, .62], setup: [0, 0, .62] }; /* turning, waves, size */
+const orbMode = () => (chatHere() ? novaMode() : 'idle');
+/* Where the sphere belongs now: the dial, the empty conversation, or the small spot beside NOVA's name. */
+function placeOrb() {
+  if (!WIDE.matches) return;
+  const shape = $('#app').dataset.chat, slot = shape === 'dock' || (shape === 'none' && state.view === 'home') ? $('#big') : shape === 'none' ? null : (shape !== 'mini' && $('#n-hero')) || $('#n-small');
+  const r = slot && slot.getBoundingClientRect(), box = $('#app').getBoundingClientRect();
+  orb.el.style.visibility = r && r.width ? '' : 'hidden';
+  if (!r || !r.width) { orb.to = null; return; }
+  orb.to = [r.left - box.left, r.top - box.top, r.width];
+  if (!orb.at || calm) orb.at = [...orb.to];
+  const dark = state.theme !== 'light';
+  if (dark !== lastDark) { lastDark = dark; const h = getComputedStyle(document.documentElement).getPropertyValue('--nova').trim(); orb.rgb = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(','); }
+  if (calm) { orb.now = [...ORB[orbMode()]]; orb.level = 0; drawOrb(); } else if (!orb.on) { orb.on = true; requestAnimationFrame(orbStep); }
+}
+function orbStep(ms) {
+  const mode = orbMode(), aim = ORB[mode], still = mode === 'off' || mode === 'setup', moving = orb.to && orb.at.some((x, i) => x !== orb.to[i]);
+  if (!WIDE.matches || calm || !orb.to || walled() || (still && !moving && orb.now[0] < .002 && orb.drawn === state.theme + mode)) { orb.on = false; return; }
+  requestAnimationFrame(orbStep);
+  if ((mode === 'idle' || still) && !moving && ms - orb.last < 30) return; /* about 30 pictures a second is enough at rest */
+  const dt = Math.min(.05, (ms - orb.last) / 1000), ease = (k) => 1 - Math.pow(1 - k, dt * 60); orb.last = ms;
+  orb.now = orb.now.map((x, i) => x + (aim[i] - x) * ease(.07)); orb.turn += orb.now[0] * dt; if (!still) orb.time += dt;
+  orb.hit *= 1 - ease(.07); orb.level += ((mode === 'answer' ? orb.hit : 0) - orb.level) * ease(.25);
+  placeOrb();
+  if (!orb.to) return;
+  orb.at = orb.at.map((x, i) => (Math.abs(orb.to[i] - x) < .3 ? orb.to[i] : x + (orb.to[i] - x) * ease(.13)));
+  drawOrb(); orb.drawn = state.theme + mode;
+}
+function drawOrb() {
+  const { el, pen: c, at, rgb, level: lvl, time: t } = orb, S = at[2], dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(S * dpr), dark = state.theme !== 'light', think = orbMode() === 'think';
+  if (!W) return;
+  if (el.width !== W) { el.width = el.height = W; el.style.width = el.style.height = S + 'px'; }
+  el.style.transform = `translate(${at[0]}px,${at[1]}px)`;
+  const ink = (a) => `rgba(${rgb},${a})`, R = S / 2, tiny = S < 150, { P, L } = tiny ? orbSmall || (orbSmall = orbMesh(110, .41)) : orbBig || (orbBig = orbMesh(460, .2)), N = P.length;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, S, S); c.translate(R, R); c.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+  g.addColorStop(0, ink(.34 + .3 * lvl)); g.addColorStop(.35, ink(.1 + .12 * lvl)); g.addColorStop(1, ink(0));
+  c.fillStyle = g; c.fillRect(-R, -R, S, S);
+  const ca = Math.cos(orb.turn), sa = Math.sin(orb.turn), ct = Math.cos(.42), st = Math.sin(.42), wave = orb.now[1] + .07 * lvl;
+  const spun = (x, y, z, k) => { const X = x * ca + z * sa, Z = z * ca - x * sa; return [X * k, (y * ct - Z * st) * k, Z * ct + y * st]; };
+  const Q = P.map(([x, y, z]) => spun(x, y, z, R * orb.now[2] * (1 + wave * (Math.sin(3.1 * x + 2.3 * t) + Math.sin(4.3 * y - 1.9 * t) + Math.sin(5.2 * z + 2.7 * t)))));
+  for (let b = 0; b < 4; b++) { /* far lines are fainter than near ones */
+    c.beginPath();
+    for (const [i, j] of L) { const p = Q[i], r = Q[j]; if (Math.min(3, ((p[2] + r[2]) / 2 + 1) * 2 | 0) === b) { c.moveTo(p[0], p[1]); c.lineTo(r[0], r[1]); } }
+    c.strokeStyle = ink([.07, .13, .24, .42][b] * (dark ? 1 : 1.3)); c.lineWidth = Math.max(.6, S / 420); c.stroke();
+  }
+  for (let i = 0; i < N; i++) { const p = Q[i], k = (p[2] + 1) / 2, s = Math.max(.8, (.7 + 1.7 * k) * S / 300 * (1 + lvl * .5)); c.fillStyle = ink((.12 + .88 * k * k).toFixed(3)); c.fillRect(p[0] - s / 2, p[1] - s / 2, s, s); }
+  for (let o = 0; o < 3; o++) { /* three orbits */
+    const T = o * 2.1 + .5, co = Math.cos(T), so = Math.sin(T), rr = R * (.84 + o * .02);
+    c.beginPath();
+    for (let i = 0; i <= 60; i++) { const a = i / 60 * 6.2832, p = spun(Math.cos(a), Math.sin(a) * co, Math.sin(a) * so, rr); if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }
+    c.strokeStyle = ink(.2); c.lineWidth = Math.max(.5, S / 400); c.stroke();
+    const a = t * (.5 + o * .17) * (think ? 4 : 1) + o * 2, p = spun(Math.cos(a), Math.sin(a) * co, Math.sin(a) * so, rr);
+    c.beginPath(); c.arc(p[0], p[1], Math.max(1.2, S / 110), 0, 7); c.fillStyle = ink(.95); c.fill();
+  }
+  const n = tiny ? 36 : 96;
+  c.beginPath();
+  for (let i = 0; i < n; i++) { const a = i / n * 6.2832, h = R * (.012 + .11 * lvl * Math.abs(Math.sin(i * 1.7 + t * 9) * Math.sin(i * .53 - t * 5))), x = Math.cos(a), y = Math.sin(a); c.moveTo(x * R * .88, y * R * .88); c.lineTo(x * (R * .88 + h), y * (R * .88 + h)); }
+  c.strokeStyle = ink(.75); c.lineWidth = Math.max(1, S / 210); c.stroke();
+  if (think) { c.beginPath(); c.arc(0, 0, R * .93, t * 5, t * 5 + 1.3); c.strokeStyle = ink(.95); c.lineWidth = Math.max(1.5, S / 110); c.stroke(); }
+  const mid = c.createRadialGradient(0, 0, 0, 0, 0, R * (.2 + .12 * lvl));
+  mid.addColorStop(0, dark ? 'rgba(255,255,255,.95)' : ink(.95)); mid.addColorStop(.35, ink(.6)); mid.addColorStop(1, ink(0));
+  c.fillStyle = mid; c.beginPath(); c.arc(0, 0, R * .34, 0, 7); c.fill();
+}
+new ResizeObserver(() => $('#nova').classList.toggle('tall', $('#n-q').offsetHeight > 60)).observe($('#n-q'));
+const orbWatch = new ResizeObserver(() => placeOrb());
+for (const s of ['#app', '#nova', '#deck']) orbWatch.observe($(s));
+$main.addEventListener('scroll', () => { if (state.view === 'home') placeOrb(); });
+
 /* Start */
+moveCards();
+state.view = viewFor(state.view);
 if (!hasMap) { document.querySelectorAll('[data-map-link]').forEach((b) => b.remove()); if (state.view === 'map') state.view = 'home'; }
 setUpApp();
 store_local();
