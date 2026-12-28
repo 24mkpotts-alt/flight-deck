@@ -129,6 +129,7 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - Social Security is 6.2% up to the 2027 wage base of $192,300. Medicare is 1.45%, plus 0.9% on pay over $200,000 a year.
 - Indiana is 2.90% for 2027, after a $1,000 personal exemption, and the county rate the user enters is applied to the same base. Ohio is 2.75% on yearly income over $26,050, which is an approximation of Ohio's withholding tables. For any other state, the user enters a flat rate.
 - `payPeriod()` counts weekly and two-week periods from `pay.start`, the first day of any pay period. Without it, two-week hours aren't filled in, because there's no way to tell which two weeks are meant. Overtime is hours over 40 in each 7 days of the pay period.
+- Holiday pay (`pay.holiday`, off unless ticked, hourly pay only) pays 1.5× for hours between midnight and midnight on the 11 federal holidays (`holidaysIn()`). It uses the holiday itself, not the Friday or Monday observed when it falls on a weekend. An hour that's also overtime is paid 1.5× once. `pay.hol` is the holiday hours in the calculator, kept apart from `pay.hours`. Both fields are `undefined` when unused, so older settings keep their hash. Copies of the page from before this drop them when they save settings.
 - **Update these figures every January.** They are near the top of the paycheck section.
 - These were checked against hand-worked cases. For example, $15 an hour for 30 hours every 2 weeks, single, in Indiana with a 1.77% county rate, nets $396.36.
 

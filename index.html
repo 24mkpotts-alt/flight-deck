@@ -1113,6 +1113,8 @@
                 <label><span class="mb-1 block text-sm text-muted">Pay schedule</span><select id="pay-freq" data-pay="freq" class="field"><option value="weekly">Weekly</option><option value="biweekly">Every 2 weeks</option><option value="semimonthly">Twice a month</option><option value="monthly">Monthly</option></select></label>
                 <label><span class="mb-1 block text-sm text-muted">Hours per paycheck</span><input id="pay-hours" data-pay="hours" class="field" type="number" min="0" max="400" step="0.25" inputmode="decimal"></label>
                 <label><span class="mb-1 block text-sm text-muted">Overtime hours (1.5×)</span><input id="pay-ot" data-pay="ot" class="field" type="number" min="0" max="400" step="0.25" inputmode="decimal"></label>
+                <label class="col-span-2 flex min-h-11 items-start gap-3"><input id="pay-holiday" type="checkbox" class="check mt-0.5" aria-describedby="pay-holiday-next"><span><span class="block">Holiday pay on federal holidays (1.5×)</span><span id="pay-holiday-next" class="mt-0.5 block text-sm text-muted"></span></span></label>
+                <label class="col-span-2" data-for="holiday"><span class="mb-1 block text-sm text-muted">Holiday hours (1.5×)</span><input id="pay-hol" data-pay="hol" class="field" type="number" min="0" max="400" step="0.25" inputmode="decimal"></label>
                 <label class="col-span-2" data-for="f-weekly f-biweekly"><span class="mb-1 block text-sm text-muted">First day of any pay period</span><input id="pay-start" data-pay="start" class="field" type="date" max="2099-12-31">
                   <span id="pay-period" class="mt-1 block text-sm text-muted"></span></label>
                 <div class="col-span-2"><button class="quiet text-[var(--shift)]" data-act="pay-fill">Use hours from my scheduled shifts</button>
@@ -1396,7 +1398,8 @@ function clean(raw) {
     prayers: list(raw.prayers).filter((p) => text(p.text)).map((p) => ({ id: id(p.id), text: text(p.text), prayedOn: isDate(p.prayedOn) ? p.prayedOn : undefined })),
     pay: { mode: py.mode === 'salary' ? 'salary' : 'hourly', rate: amount(py.rate, 10000), hours: amount(py.hours, 400), ot: amount(py.ot, 400), salary: amount(py.salary, 1e8),
       freq: ['weekly', 'biweekly', 'semimonthly', 'monthly'].includes(py.freq) ? py.freq : 'biweekly', status: ['single', 'mfj', 'hoh'].includes(py.status) ? py.status : 'single',
-      st: ['IN', 'OH', 'none', 'other'].includes(py.st) ? py.st : 'IN', stRate: amount(py.stRate, 20), local: amount(py.local, 10), pretax: amount(py.pretax, 1e6), start: isDate(py.start) ? py.start : undefined },
+      st: ['IN', 'OH', 'none', 'other'].includes(py.st) ? py.st : 'IN', stRate: amount(py.stRate, 20), local: amount(py.local, 10), pretax: amount(py.pretax, 1e6), start: isDate(py.start) ? py.start : undefined,
+      holiday: py.holiday === true || undefined, hol: amount(py.hol, 400) || undefined },
     courses: list(raw.courses)
       .map((c) => ({ id: id(c.id), name: text(c.name, 80), credits: text(c.credits, 6), grade: c.grade in GRADES || c.grade === 'P' ? c.grade : '',
         whatIf: Object.hasOwn(GRADES, c.whatIf) || c.whatIf === 'P' ? c.whatIf : undefined, ...details(c) })),
@@ -3415,10 +3418,11 @@ $('#goal').addEventListener('input', (e) => {
 for (const ev of ['input', 'change']) $('#pay-form').addEventListener(ev, (e) => {
   const k = e.target.dataset.pay;
   if (!k || (state.pay[k] ?? '') === e.target.value) return;
-  state.pay[k] = k === 'start' ? e.target.value || undefined : e.target.value;
-  if (k === 'start' || k === 'freq' || k === 'hours' || k === 'ot') payNote = '';
-  save(); renderPay();
+  state.pay[k] = k === 'start' || k === 'hol' ? e.target.value || undefined : e.target.value;
+  if (k === 'start' || k === 'freq' || k === 'hours' || k === 'ot' || k === 'hol') payNote = '';
+  save(); renderPay(); renderShiftPage();
 });
+$('#pay-holiday').addEventListener('change', (e) => setHolidayPay(e.target.checked));
 $('#rem-days').addEventListener('change', (e) => { state.remind.days = e.target.value === '' ? null : +e.target.value; save(); });
 $('#rem-time').addEventListener('change', (e) => { if (e.target.value) { state.remind.time = e.target.value; save(); } });
 
@@ -3578,7 +3582,7 @@ const cents = (x) => Math.round(x * 100) / 100;
 
 function paycheck(p = state.pay) {
   const P = PERIODS[p.freq], rate = num(p.rate);
-  const gross = cents(p.mode === 'salary' ? num(p.salary) / P : rate * num(p.hours) + rate * 1.5 * num(p.ot));
+  const gross = cents(p.mode === 'salary' ? num(p.salary) / P : rate * num(p.hours) + rate * 1.5 * (num(p.ot) + (p.holiday ? num(p.hol) : 0)));
   if (!gross) return null;
   const pre = cents(Math.min(num(p.pretax), gross)), taxable = gross - pre, year = taxable * P;
   const adj = Math.max(0, year - (p.status === 'mfj' ? 12900 : 8600));
@@ -3615,31 +3619,70 @@ function payPeriod(freq, day = today(), start = state.pay.start) {
 }
 const periodText = ([a, b]) => `${fmt(a, { month: 'short', day: 'numeric' })} to ${fmt(b, { month: 'short', day: 'numeric' })}`;
 let payNote = '';
-/* Hours scheduled in a pay period. Over 40 in one of its weeks counts as overtime. */
+/* The 11 federal holidays, on the day itself rather than the Friday or Monday some offices close instead. */
+const HOLIDAYS = {};
+function holidaysIn(y) {
+  const nth = (m, wd, n) => `${y}-${pad(m)}-${pad(1 + ((wd - new Date(y, m - 1, 1).getDay() + 7) % 7) + (n - 1) * 7)}`;
+  return HOLIDAYS[y] ||= {
+    [`${y}-01-01`]: 'New Year’s Day', [nth(1, 1, 3)]: 'Martin Luther King Jr. Day', [nth(2, 1, 3)]: 'Presidents’ Day', [addDays(nth(6, 1, 1), -7)]: 'Memorial Day',
+    [`${y}-06-19`]: 'Juneteenth', [`${y}-07-04`]: 'Independence Day', [nth(9, 1, 1)]: 'Labor Day', [nth(10, 1, 2)]: 'Columbus Day',
+    [`${y}-11-11`]: 'Veterans Day', [nth(11, 4, 4)]: 'Thanksgiving', [`${y}-12-25`]: 'Christmas Day'
+  };
+}
+const holidayOn = (day) => holidaysIn(+day.slice(0, 4))[day];
+function nextHoliday(day = today()) {
+  const y = +day.slice(0, 4);
+  return Object.entries({ ...holidaysIn(y), ...holidaysIn(y + 1) }).sort().find(([d]) => d >= day);
+}
+/* Hours scheduled in a pay period. Over 40 in one of its weeks counts as overtime. With holiday pay on, hours between
+   midnight and midnight on a federal holiday are holiday hours. An hour that is both is counted once, as overtime. */
 function shiftHours([a, b]) {
   const shifts = blocksFrom(a, dayGap(a, b) + 1).filter((o) => o.b.kind === 'shift'), weeks = {};
   const weekOf = (day) => (state.pay.freq.endsWith('weekly') ? Math.floor(dayGap(a, day) / 7) : weekStart(day));
-  for (const o of shifts) weeks[weekOf(o.day)] = (weeks[weekOf(o.day)] || 0) + (o.to - o.from) / 36e5;
-  let reg = 0, ot = 0;
-  for (const h of Object.values(weeks)) { reg += Math.min(40, h); ot += Math.max(0, h - 40); }
-  return { shifts, reg, ot };
+  let reg = 0, ot = 0, hol = 0;
+  const days = new Set();
+  for (const o of [...shifts].sort((x, y) => x.from - y.from)) {
+    const w = weekOf(o.day);
+    for (let from = o.from, day = o.day; from < o.to; day = addDays(day, 1)) {
+      const to = Math.min(o.to, at(addDays(day, 1), '00:00')), h = (to - from) / 36e5, before = weeks[w] || 0;
+      const plain = Math.min(h, Math.max(0, 40 - before)), off = state.pay.holiday && plain > 0 && holidayOn(day);
+      weeks[w] = before + h; ot += h - plain; from = to;
+      if (off) { hol += plain; days.add(off); } else reg += plain;
+    }
+  }
+  return { shifts, reg, ot, hol, days: [...days] };
 }
 function fillFromSchedule() {
   const period = payPeriod(state.pay.freq);
   if (!period) { payNote = 'Enter the first day of any pay period above, so the right two weeks are counted.'; renderPay(); return $('#pay-start').focus(); }
-  const { shifts, reg, ot } = shiftHours(period);
+  const { shifts, reg, ot, hol, days } = shiftHours(period);
   const range = periodText(period);
   if (!shifts.length) { payNote = `No shifts scheduled ${range}. Add them on the Schedule tab, or type your hours.`; return renderPay(); }
-  state.pay.hours = String(+reg.toFixed(2)); state.pay.ot = ot ? String(+ot.toFixed(2)) : '';
-  payNote = `Filled from ${plural(shifts.length, 'shift')}, ${range}.${ot ? ' Hours over 40 in a week count as overtime.' : ''}`;
+  state.pay.hours = String(+reg.toFixed(2)); state.pay.ot = ot ? String(+ot.toFixed(2)) : ''; state.pay.hol = hol ? String(+hol.toFixed(2)) : undefined;
+  payNote = `Filled from ${plural(shifts.length, 'shift')}, ${range}.${ot ? ' Hours over 40 in a week count as overtime.' : ''}${hol ? ` Hours on ${joinAnd(days)} count as holiday pay.` : ''}`;
   save(); renderPay();
+}
+/* Hours that came from the schedule are split again. Hours typed by hand stay, and turning it off makes holiday hours regular ones. */
+function setHolidayPay(on) {
+  const p = state.pay, period = payPeriod(p.freq), was = period && shiftHours(period);
+  const filled = was && was.shifts.length && num(p.hours) === +was.reg.toFixed(2) && num(p.ot) === +was.ot.toFixed(2) && num(p.hol) === +was.hol.toFixed(2);
+  p.holiday = on || undefined;
+  if (filled) fillFromSchedule();
+  else {
+    if (!on && num(p.hol)) { p.hours = String(+(num(p.hours) + num(p.hol)).toFixed(2)); p.hol = undefined; }
+    payNote = ''; save(); renderPay();
+  }
+  renderShiftPage();
 }
 
 function renderPay() {
   const p = state.pay, box = $('#pay-form');
   for (const el of box.querySelectorAll('[data-pay]')) if (document.activeElement !== el) el.value = p[el.dataset.pay] ?? '';
   box.querySelectorAll('[data-act="pay-mode"]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === p.mode));
-  box.querySelectorAll('[data-for]').forEach((el) => { el.hidden = !el.dataset.for.split(' ').some((k) => [p.mode, 'st-' + p.st, 'f-' + p.freq].includes(k)); });
+  box.querySelectorAll('[data-for]').forEach((el) => { el.hidden = !el.dataset.for.split(' ').some((k) => [p.mode, 'st-' + p.st, 'f-' + p.freq, p.holiday && 'holiday'].includes(k)); });
+  const [soon, name] = nextHoliday();
+  $('#pay-holiday').checked = !!p.holiday;
+  $('#pay-holiday-next').textContent = soon === today() ? `Today is ${name}.` : `Next: ${name}, ${fmt(soon, { weekday: 'long', month: 'long', day: 'numeric' })}.`;
   const period = payPeriod(p.freq);
   $('#pay-period').textContent = period ? `This pay period is ${periodText(period)}.` : 'Needed to count shifts for the right two weeks.';
   $('#pay-local-label').textContent = p.st === 'IN' ? 'County tax (%)' : p.st === 'OH' ? 'City tax (%)' : 'Local tax (%)';
@@ -3861,10 +3904,10 @@ function schoolWeek() {
 /* Hours and pay for the pay period a day is in. Without a pay period to go by, it's the calendar week. */
 function periodPay(day = today()) {
   const p = state.pay, known = payPeriod(p.freq, day), period = known || [weekStart(day), addDays(weekStart(day), 6)];
-  const { shifts, reg, ot } = shiftHours(period), now = Date.now();
+  const { shifts, reg, ot, hol } = shiftHours(period), now = Date.now();
   const worked = shifts.reduce((h, o) => h + Math.max(0, Math.min(o.to, now) - o.from) / 36e5, 0);
-  const salary = p.mode === 'salary', rate = !salary && num(p.rate), out = salary ? paycheck(p) : rate ? paycheck({ ...p, hours: reg, ot }) : null;
-  return { period, known: !!known, shifts, total: reg + ot, ot, worked, salary, rate, hasPay: salary ? !!out : !!rate, gross: out ? out.gross : 0, net: out && known ? out.net : null };
+  const salary = p.mode === 'salary', rate = !salary && num(p.rate), out = salary ? paycheck(p) : rate ? paycheck({ ...p, hours: reg, ot, hol }) : null;
+  return { period, known: !!known, shifts, total: reg + ot + hol, ot, hol, worked, salary, rate, hasPay: salary ? !!out : !!rate, gross: out ? out.gross : 0, net: out && known ? out.net : null };
 }
 
 /* ---- Workouts ---- */
@@ -4157,7 +4200,7 @@ function renderShiftPage() {
   drawGauge($('#work-gauge'), { value: p.total ? p.worked : null, max: p.total ? max : 20, step: niceStep(p.total ? max : 20), text: p.total ? `${num1(p.worked)} h` : '–', label: p.total ? `${num1(p.worked)} of ${num1(p.total)} hours worked` : 'No shifts yet', color: 'var(--shift)' });
   const kv = (a, b, sub) => `<div class="kv"><span>${a}${sub ? `<span class="nums block text-sm text-muted">${sub}</span>` : ''}</span><b class="nums">${b}</b></div>`;
   $('#work-rows').innerHTML = `<p class="mb-3 text-center text-sm text-muted">${p.total ? `worked of ${num1(p.total)} scheduled` : 'No shifts scheduled yet'}</p>
-    ${p.hasPay ? kv(p.salary ? 'Pay each period' : 'Expected pay', money(p.gross), p.salary ? '' : p.total ? `${num1(p.total)} hours at ${money(p.rate)}${p.ot ? `, ${num1(p.ot)} of them overtime` : ''}` : `${money(p.rate)} an hour`) + (p.net ? kv('Take-home, about', money(p.net)) : '')
+    ${p.hasPay ? kv(p.salary ? 'Pay each period' : 'Expected pay', money(p.gross), p.salary ? '' : p.total ? `${num1(p.total)} hours at ${money(p.rate)}${p.ot || p.hol ? `, ${joinAnd([p.ot && `${num1(p.ot)} overtime`, p.hol && `${num1(p.hol)} holiday`].filter(Boolean))} at 1.5×` : ''}` : `${money(p.rate)} an hour`) + (p.net ? kv('Take-home, about', money(p.net)) : '')
       : `<div class="kv"><span>Expected pay</span><button class="add" data-act="pay-details">Add your pay</button></div>`}
     ${p.known ? '' : `<div class="kv"><span class="text-sm text-muted">Pay periods need a start date.</span><button class="add" data-act="pay-start">Set the date</button></div>`}`;
 
