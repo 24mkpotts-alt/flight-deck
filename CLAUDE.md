@@ -1,6 +1,6 @@
 # Flight deck
 
-A personal dashboard for one student: school, work schedule, focus timer and money. The whole planner is one self-contained file, `index.html`, with no build step. Edit it directly. The only companions are the phone app files (see Phone app) and the campus map files (see Campus map), and the page works without them.
+A personal dashboard for one student: school, work schedule, focus timer and money. The whole planner is one self-contained file, `index.html`, with no build step. Edit it directly. The only companions are the phone app files (see Phone app), the campus map files (see Campus map) and `bible-data.js` for the Soul page (see Soul page and the Bible readings), and the page works without them.
 
 This project started in a claude.ai chat. This file carries over what was decided there.
 
@@ -26,6 +26,7 @@ Opened anywhere other than claude.ai, `window.claude` is absent. There the page 
 9. A 3D campus map of the University of Cincinnati's Uptown campus, with walk times between classes and back to their garage.
 10. Real hills on the campus map, counted in the walk times.
 11. Walks that start from their apartment instead of the garage.
+12. A Bible study and self care page for wide windows, with notes beside the verses.
 
 The user's computer runs Windows, and their time zone is America/Indianapolis. They are in a university rocketry club, so engineering vocabulary is fine.
 
@@ -37,6 +38,7 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - `map`, labeled Campus map: the 3D map, the day's walks, and a walk between any two places. On a laptop it's in the side menu. On a phone it's an icon at the top right, next to Settings.
 - `focus`: the task list and the Pomodoro dial.
 - `bills`, labeled **Money**: the bill tracker and the paycheck calculator. The internal key stays `bills` so old saved data still loads.
+- `soul`, labeled Soul: a short Bible reading a day with notes beside its verses, care for today (sleep, water, time outside, a call home), a verse to learn, and prayers. Wide windows only (see Soul page and the Bible readings).
 - `settings`: account and sync, theme and motion, privacy, a pointer to reminders, the phone app, backup, and erasing the device. On a laptop it's in the side menu. On a phone it's the icon at the top right, because a sixth button doesn't fit the bottom bar at 320 pixels.
 
 ## Data
@@ -44,7 +46,7 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - Saved under the `localStorage` key `my-planner-v1`. Never rename this key or any item ids, because saved data and synced documents depend on them.
 - `clean(raw)` is the only way data enters `state`, whether from old saves, imports or sync. When adding a field, give it a default and a validation there, and older data must still load.
 - Fields that belong to the device or the sign-in are listed in `DEVICE`. They stay out of sync and backups, and `keepDevice()` carries them across an import. Add any new per-device setting there.
-- The lists are `assignments`, `courses`, `semesters`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs), `pay` (the paycheck inputs), `goal` (the GPA goal) and `campus` (the garage, apartment, pace and stairs setting for the campus map).
+- The lists are `assignments`, `courses`, `semesters`, `tasks`, `bills` and `blocks`. The single values are `remind`, `prior` (the cumulative GPA inputs), `pay` (the paycheck inputs), `goal` (the GPA goal) and `campus` (the garage, apartment, pace and stairs setting for the campus map). The Soul page has its own (see Soul page and the Bible readings).
 - A new optional field must be left `undefined` when it's empty, in `clean()` and wherever it's set. Otherwise every older synced item gets a different hash after an update and looks like a local edit.
 - Dates are local `YYYY-MM-DD` strings, never `toISOString()`.
 - A monthly bill is one record with per-month `paid` and `amounts`. A weekly block is one record with `skip` dates and an `until` date.
@@ -75,6 +77,19 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 - The other buildings (`town`) are built once and share one color, because there are over 3,000.
 - `fit()` is given the height of the walk's card, so the card never covers the end of a route.
 - `renderMap()` does nothing unless the map is open. It redraws the 3D picture only when the stops or routes change (`mapShown`), and the animation stops when the map is off screen. In light mode, shadows are blue rather than grey.
+
+## Soul page and the Bible readings
+
+- `soul`, labeled Soul, only exists in wide windows (1024 pixels and up). In a narrow window `NARROW` shows Overview instead, and phones never load any of it. It's left out on claude.ai (`hasSoul`), because `bible-data.js` isn't there.
+- `bible-data.js` holds 58 short readings, 848 verses, from the Christian Standard Bible. `loadBible()` adds it the first time the page opens. **It isn't under any open license.** The publisher allows it without asking only below 1,000 verses in all, never a whole book of the Bible, and never more than half of the work it appears in, with the credit line shown. The rules are at https://csbible.com/permissions/. Don't add, fetch or retype verses without checking all of that again. John 5:4 is missing on purpose, because the CSB leaves it out.
+- After changing the file, raise its `?v=` number in both `BIBLE_FILE` (`index.html`) and `OWN` (`sw.js`), and raise `CACHE`. Never change a reading's or plan's id, because saved notes use them.
+- The lists are `soulReads` (a reading's id and the day it was read), `soulNotes` (reading, verse, `kind` `see`, `mean` or `do`, text and day), `care` (one item for each day, whose id is the date) and `prayers`. The single value is `soul`: the plan and the care goals. Ids and kinds this version doesn't know are kept, not dropped, because a newer copy may have made them.
+- Copies of the page from before this page existed drop these lists when they save. So they're also kept under `my-planner-v1-soul`, and `withSoul()` puts them back. Their sync hashes are in `base3`, not `base` or `base2`, because an old copy would read a missing note as a deletion. Don't merge the three. `keepSoul()` keeps the plan and goals when an old copy's settings arrive without them, so there is no way to unset them.
+- A backup from before this page leaves the notes, readings, care and prayers in place when it's imported.
+- **NOVA gets nothing from this page:** no reading, plan, note, prayer or care detail, not even a count. The page promises that. The one exception is a to-do the user makes from a note, and the page says so.
+- A note being written lives in `soulDrafts`, in memory. `render()` must never rebuild the box it's typed in, because another device can cause a redraw at any moment. Look items up by id in `state` each time, and expect the note being edited to be gone.
+- Today's reading is the first one in the plan that wasn't read before today. Saturday is a free day, and there are no streaks on purpose.
+- `drawLines()` draws the lines from verses to notes after each redraw, scroll and resize.
 
 ## Semesters and what-if grades
 
@@ -120,7 +135,7 @@ The user's computer runs Windows, and their time zone is America/Indianapolis. T
 ## Design system
 
 - Fonts: B612 for body text (a cockpit display typeface) and Oxanium Variable for headings and large numbers. Both load from jsDelivr, along with Tailwind v4 (`@tailwindcss/browser@4.3.5`). These are pinned, so keep them pinned.
-- Colors are CSS variables at the top. Dark is the default: a near-black panel with a cyan `--hud` color. Each section has its own color: home is white or ink, school is cyan, shifts are magenta, study and focus are green, and bills or money are amber. Light mode is the same display in daylight: an icy blue background, white panels with blue shadows, navy instead of black, and a softer version of the glow. The user found an earlier grey-blue version off-putting, so keep greys and near-black out of it. Shifts are violet rather than magenta there, and the Schedule buttons are tinted (`.tone`) instead of solid, because the user found solid purple and green blocks jarring. Text has to reach 4.5:1 contrast in both themes, including on the pale tints (`--tint`, `--tint-alert`).
+- Colors are CSS variables at the top. Dark is the default: a near-black panel with a cyan `--hud` color. Each section has its own color: home is white or ink, school is cyan, shifts are magenta, study and focus are green, bills or money are amber, and Soul is a calm blue (`--soul`). Light mode is the same display in daylight: an icy blue background, white panels with blue shadows, navy instead of black, and a softer version of the glow. The user found an earlier grey-blue version off-putting, so keep greys and near-black out of it. Shifts are violet rather than magenta there, and the Schedule buttons are tinted (`.tone`) instead of solid, because the user found solid purple and green blocks jarring. Text has to reach 4.5:1 contrast in both themes, including on the pale tints (`--tint`, `--tint-alert`).
 - Panels use `.du` (a display unit), with corner brackets drawn by `::before` and an animatable `--l` custom property.
 - Motion follows these rules. One start-up sequence (`boot()`) plays per browser session. Tab switches call `goTo()`: the old section gets `.leave`, a scan line sweeps across `main`, and then `enterSection()` adds `.enter` so the panels unfold. Dials use `drawGauge()`, which updates the needle in place rather than redrawing. Numbers use `countUp()`. Checking something off calls `burst()`.
 - Everything respects `prefers-reduced-motion`. `calm` skips the JavaScript animations, and a CSS rule removes the rest. Turning off Animations in Settings does the same through the `calm` class.

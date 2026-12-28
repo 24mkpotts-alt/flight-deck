@@ -33,7 +33,7 @@
     --screen: #FFFFFF; --well: #E9F4F9;      --line: #D3E5ED;
     --ink: #0B2E42;    --muted: #4A6B7C;     --cap: #F7FCFE;
     --danger: #C42B1C;
-    --home: #005A87; --school: #00779C; --shift: #6448BE; --study: #08785C; --bills: #A15800; --gym: #4F6B00; --nova: #00698C;
+    --home: #005A87; --school: #00779C; --shift: #6448BE; --study: #08785C; --bills: #A15800; --gym: #4F6B00; --nova: #00698C; --soul: #2F5FC4;
     --class: var(--school); --exam: var(--school); /* told apart by shape: a bar and a ringed dot */
     --on: #FFFFFF;
     --frame: #B5D6E4; --hud: #00779C; --glow: rgb(0 130 180 / .42); --sheen: rgb(0 160 215 / .06); --haze: rgb(120 212 250 / .5); --grid: rgb(0 110 155 / .06); --radar: rgb(0 150 205 / .16);
@@ -47,7 +47,7 @@
     --frame: #1F4A5E; --hud: #5FE3FF; --glow: rgb(95 227 255 / .45); --sheen: rgb(95 227 255 / .06); --haze: rgb(40 150 200 / .22); --grid: rgb(95 227 255 / .05); --radar: rgb(95 227 255 / .14);
     --tint: 16%; --tint-alert: 18%;
     --danger: #FF7B6E;
-    --home: #E9EFF2; --school: #4FD8EB; --shift: #F08BE8; --study: #5CE08F; --bills: #FFB52E; --gym: #C9F24B; --nova: #A6EEFF;
+    --home: #E9EFF2; --school: #4FD8EB; --shift: #F08BE8; --study: #5CE08F; --bills: #FFB52E; --gym: #C9F24B; --nova: #A6EEFF; --soul: #9FB4FF;
     --on: #04101A;
   }
   [data-view="home"], [data-view="settings"] { --c: var(--home); }
@@ -58,6 +58,7 @@
   [data-view="bills"], [data-view="life"] { --c: var(--bills); }
   [data-view="work"]     { --c: var(--shift); }
   [data-view="gym"]      { --c: var(--gym); }
+  [data-view="soul"]     { --c: var(--soul); }
   body { --c-soft: color-mix(in srgb, var(--c) var(--tint), var(--screen)); --danger-soft: color-mix(in srgb, var(--danger) var(--tint-alert), var(--screen)); --bills-soft: color-mix(in srgb, var(--bills) var(--tint-alert), var(--screen)); }
 </style>
 
@@ -499,7 +500,7 @@
     .cols b { color: var(--ink); }
     .kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; border-top: 1px solid var(--line); }
     /* Cards: corners in the page's color, unticked boxes as outlines, and the dial's dotted ring stops above the line under it. */
-    :is([data-view="school"], [data-view="work"], [data-view="gym"], [data-view="life"]) .du::before { --b: linear-gradient(var(--c) 0 0); }
+    :is([data-view="school"], [data-view="work"], [data-view="gym"], [data-view="life"], [data-view="soul"]) .du::before { --b: linear-gradient(var(--c) 0 0); }
     :is(#app > main, #dlg) .check:not(:checked) { appearance: none; border: 2px solid var(--muted); border-radius: 4px; }
     :is(#app > main, #dlg) .check:not(:checked):hover { border-color: var(--k, var(--c)); }
     #app > main .gauge .ring { clip-path: inset(-10px -10px 0) view-box; }
@@ -512,11 +513,215 @@
     @keyframes lead-in { from { width: 0; } }
   }
   @media (min-width: 1024px) and (max-width: 1199.98px) {
-    #top .tk { width: 82px; font-size: 14px; } #top .tk.sq { width: 42px; } #top .tk.gap { margin-left: 4px; } #top .wx { display: none; } #app[data-chat="dock"] #n-chips button:nth-child(3) { display: none; }
+    #top .tk { width: 76px; font-size: 14px; } #top .tk.sq { width: 42px; } #top .tk.gap { margin-left: 4px; } #top .wx { display: none; } #app[data-chat="dock"] #n-chips button:nth-child(3) { display: none; }
   }
   @media (min-width: 1400px) { #deck { perspective: 2600px; } }
   @media (min-width: 1500px) { #app { --dock: 134px; } #nova-last { font-size: 19px; line-height: 27px; max-width: 980px; } #app[data-chat="dock"] #nova-last { height: 54px; } #app[data-chat="dock"] #n-ask { flex-basis: 480px; } }
   @media (min-width: 1024px) and (max-height: 539.98px) { #app { min-height: 0; } #app > main:has(> #v-home:not([hidden])) { overflow: auto; } #app > main > #v-home { flex-basis: 340px; flex-shrink: 0; } }
+  /* ---- Soul: the week and care on one line, then the passage with its notes ---- */
+  @media (min-width: 1024px) {
+    #v-soul { --k: var(--c); }
+    #v-soul .title { min-height: 36px; margin-bottom: 4px; }
+    #v-soul .title small { margin-left: 12px; font: 400 14px/1.3 "B612", sans-serif; color: var(--muted); }
+    #v-soul .row { min-height: 46px; padding: 0; }
+    #v-soul .row:last-child { border-bottom: 0; }
+    #v-soul .icon-btn { height: 40px; }
+    /* Main buttons: solid in the dark, tinted in daylight */
+    :root:not(.dark) #v-soul .btn-solid { background: color-mix(in srgb, var(--c) 10%, var(--screen)); color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, var(--screen)); }
+    .so-none { color: var(--muted); padding: 6px 0 14px; }
+    .so-verse { font-size: 17px; line-height: 1.5; text-wrap: pretty; }
+    .so-ref { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
+
+    .so-c { display: grid; gap: 14px; }
+    .so-strip, .so-under { display: grid; gap: 14px 16px; }
+    .so-strip { grid-template-columns: minmax(0, .53fr) minmax(0, 1fr); }
+    .so-strip .du { height: 90px; padding: 10px 16px; }
+    .so-under { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+    .so-under:has(#so-heart[hidden]) { grid-template-columns: minmax(0, 1fr); } /* Prayers on its own takes the whole line */
+    /* This week: seven days on one line */
+    .so-wk { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 22px; }
+    .so-wk > span { flex: none; font-size: 14px; color: var(--muted); }
+    .so-plan { display: flex; align-items: center; gap: 4px; min-width: 0; height: 32px; margin: 0 0 0 -8px; padding: 0 4px 0 8px; border-radius: 8px; }
+    .so-plan .ico { flex: none; color: var(--muted); }
+    .so-plan:hover { background: var(--well); }
+    .so-line { position: relative; display: flex; justify-content: space-between; margin-top: 8px; }
+    .so-line::before { content: ""; position: absolute; left: 14px; right: 14px; top: 50%; border-top: 1.5px solid var(--line); }
+    .so-line > * { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -1px 0; border-radius: 50%; border: 1.5px solid var(--muted); background: var(--screen); color: var(--muted); font-size: 13px; line-height: 1; font-weight: 700; }
+    .so-line button:hover { color: var(--ink); border-color: var(--ink); }
+    .so-line .done { background: var(--c); border-color: var(--c); color: var(--on); }
+    .so-line .done:hover { color: var(--on); border-color: var(--c); }
+    .so-line .now:not(.done, .rest) { border: 2px solid var(--c); color: var(--ink); background: var(--c-soft); }
+    .so-line .now { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 28%, transparent); }
+    .so-line .rest { border-style: dashed; }
+    .so-line .on { box-shadow: 0 0 0 2px var(--screen), 0 0 0 4px var(--c); } /* the day whose reading is open */
+    /* Care: four small dials */
+    .so-gs { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 100%; }
+    .so-g { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 5px 7px 5px 5px; margin: 0 -5px; border-radius: 30px 12px 12px 30px; text-align: left; line-height: 1.35; }
+    .so-g:hover { background: var(--well); }
+    .so-g b { display: block; font-size: 14px; white-space: nowrap; }
+    .so-g span.nums { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; }
+    .so-dial { position: relative; display: grid; place-items: center; flex: none; width: 46px; height: 46px; color: var(--c); }
+    .so-dial > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-width: 4; stroke: var(--line); }
+    .so-dial .v { stroke: var(--c); stroke-linecap: round; transition: stroke-dasharray .5s cubic-bezier(.2, .8, .2, 1); }
+    .dark .so-dial .v { filter: drop-shadow(0 0 4px var(--c)); }
+    .so-dial .b { fill: var(--c); stroke: var(--screen); stroke-width: 2; }
+    .so-dial .b + path { stroke: var(--on); stroke-width: 2; stroke-linecap: round; }
+    .so-setup { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 100%; color: var(--muted); }
+    .so-setup p { text-wrap: balance; }
+    .so-setup .btn-line { flex: none; color: var(--ink); min-height: 40px; }
+
+    /* The passage and its notes */
+    #so-study { display: flex; flex-direction: column; height: calc(max(540px, 100dvh) - 191px); max-height: 800px; padding-bottom: 10px; }
+    #so-study > .title { gap: 10px; flex: none; margin-bottom: 8px; }
+    #so-study > .title > span { flex: none; white-space: nowrap; }
+    #so-study > .title small { min-width: 0; margin: 0; }
+    .so-back { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 34px; margin-right: 2px; padding: 0 12px 0 8px; border-radius: 8px; border: 1px solid var(--frame); background: var(--cap); font: 700 14px/1 "B612", sans-serif; }
+    .so-back:hover { border-color: var(--c); background: var(--c-soft); }
+    .so-csb { flex: none; padding: 3px 7px; border-radius: 5px; border: 1px solid var(--frame); font: 400 12px/1.3 "B612", sans-serif; letter-spacing: 0; color: var(--muted); text-decoration: none; cursor: help; }
+    .so-words { flex: none; display: flex; align-items: center; gap: 6px; margin-left: auto; }
+    .so-words i { font: 400 14px/1 "B612", sans-serif; color: var(--muted); margin-right: 4px; white-space: nowrap; }
+    .so-words button { height: 32px; padding: 0 11px; border-radius: 16px; border: 1px solid var(--frame); background: var(--cap); color: var(--ink); font: 400 14px/1 "B612", sans-serif; white-space: nowrap; }
+    .so-words button b { color: var(--muted); font-weight: 400; margin-left: 3px; }
+    .so-words button:hover { border-color: var(--hud); }
+    .so-words button[aria-pressed="true"] { border-color: var(--hud); background: color-mix(in srgb, var(--hud) var(--tint), var(--screen)); }
+    .so-words button[aria-pressed="true"] b { color: var(--hud); font-weight: 700; }
+    #so-study .title .add { margin-left: 4px; display: inline-flex; align-items: center; gap: 6px; }
+    #so-study .title .add.off { background: none; border-color: color-mix(in srgb, var(--c) 55%, var(--screen)); color: var(--c); }
+    .so-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: 46px; }
+    .so-text { min-height: 0; overflow: auto; padding: 0 12px 12px 0; font-size: clamp(16px, 1.85cqw, 19px); line-height: 1.6; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+    .so-text h3 { font: 700 17px/1.4 "Oxanium Variable", sans-serif; color: var(--c); margin: 14px 0 4px 38px; }
+    .so-text h3:first-child { margin-top: 0; }
+    .so-sub { margin: 0 0 4px 38px; font-size: 14px; line-height: 1.45; font-style: italic; color: var(--muted); }
+    .so-text .vs { position: relative; display: flex; gap: 6px; padding: 3px 8px 3px 0; border-radius: 8px; cursor: pointer; }
+    .so-text .vs:hover, .so-text .vs.hot { background: var(--well); }
+    .so-text .vs.has { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--k) var(--tint), transparent)); }
+    .so-text .vs.has:is(.hot, :hover) { background: linear-gradient(90deg, var(--well), color-mix(in srgb, var(--k) calc(var(--tint) * 1.7), transparent)); }
+    .so-text .vs.on { background: var(--c-soft); box-shadow: inset 0 0 0 1px var(--c); }
+    .so-text .vs > button { flex: none; width: 32px; height: 26px; border-radius: 6px; font-size: 13px; font-weight: 700; color: var(--k); text-align: center; }
+    .so-text .vs:not(.has) > button { color: var(--c); }
+    .so-text .vs p { min-width: 0; text-wrap: pretty; }
+    .so-text .ln { display: block; padding-left: 1.4em; text-indent: -1.4em; } /* poetry: each line on its own, a long one continues further in */
+    .so-text .selah { display: block; font-size: 14px; color: var(--muted); }
+    .so-text mark { background: none; color: inherit; border-radius: 4px; }
+    :is([data-word="0"] mark[data-w="0"], [data-word="1"] mark[data-w="1"], [data-word="2"] mark[data-w="2"]) { color: color-mix(in srgb, var(--hud) 82%, var(--ink)); background: color-mix(in srgb, var(--hud) var(--tint), transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--hud) var(--tint), transparent); }
+    .dark :is([data-word="0"] mark[data-w="0"], [data-word="1"] mark[data-w="1"], [data-word="2"] mark[data-w="2"]) { text-shadow: 0 0 14px var(--hud); }
+    .so-end { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin: 12px 8px 14px 38px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+    .so-end a { font-weight: 700; color: var(--c); text-decoration: underline; text-underline-offset: 4px; }
+    .so-end a:hover { text-decoration: none; }
+
+    .so-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    .so-lines path { fill: none; stroke: var(--k); stroke-width: 1.5; stroke-linejoin: round; }
+    .so-lines circle { fill: var(--k); }
+    .so-lines .far path { stroke-dasharray: 2 4; }
+    .so-lines .far .tip { stroke-dasharray: none; }
+    .so-lines .hot path { stroke-width: 2.5; }
+    .dark .so-lines g { filter: drop-shadow(0 0 4px var(--k)); }
+
+    .so-notes { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+    .so-note { flex: none; border: 1px solid color-mix(in srgb, var(--k) 38%, var(--screen)); border-left: 3px solid var(--k); border-radius: 4px 8px 8px 4px; background: color-mix(in srgb, var(--k) calc(var(--tint) * .6), var(--screen)); padding: 5px 6px 10px 13px; line-height: 1.45; }
+    .so-note.hot { background: color-mix(in srgb, var(--k) var(--tint), var(--screen)); }
+    .so-note .hd { display: flex; align-items: center; }
+    .so-note .hd > button:first-child { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; height: 28px; text-align: left; }
+    .so-note .hd b { color: var(--k); font-size: 14px; }
+    .so-note .hd span { font-size: 13px; color: var(--muted); }
+    .so-note .hd > button:first-child:hover span { text-decoration: underline; text-underline-offset: 3px; }
+    #v-soul .so-note .icon-btn { width: 32px; height: 28px; }
+    .so-note .icon-btn .ico { width: 17px; height: 17px; }
+    .so-note p { padding-right: 8px; overflow-wrap: anywhere; white-space: pre-line; }
+    .so-note .do { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; min-height: 34px; padding: 0 13px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--k) 55%, var(--screen)); font-size: 14px; font-weight: 700; }
+    .so-note button.do:hover { background: var(--well); }
+    .so-note span.do { border-color: transparent; padding-left: 0; color: var(--k); }
+    .so-tip { flex: none; font-size: 14px; color: var(--muted); padding: 2px 0 0 2px; }
+    /* With NOVA's column closed, its small globe floats over the bottom right corner */
+    #app[data-chat="mini"] .so-tip { padding-right: 62px; text-wrap: pretty; }
+    #app[data-chat="mini"] .so-notes.full { padding-bottom: 72px; }
+    .so-guide { border: 1px dashed var(--bezel); border-radius: 8px; padding: 16px 18px; }
+    .so-guide h3 { font: 700 18px/1.4 "Oxanium Variable", sans-serif; margin-bottom: 8px; }
+    .so-guide li { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+    .so-guide li i { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--c); display: grid; place-items: center; font: 700 14px/1 "Oxanium Variable", sans-serif; color: var(--c); }
+    /* Writing a note, right where the notes are */
+    .so-write { flex: none; border: 1px solid var(--c); border-radius: 8px; background: var(--cap); padding: 12px 14px 14px; box-shadow: 0 0 30px -12px var(--c); }
+    .so-write .kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+    .so-write .kinds button { min-height: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--frame); font-size: 13px; color: var(--ink); white-space: nowrap; }
+    .so-write .kinds button[aria-pressed="true"] { border-color: var(--k); color: var(--k); font-weight: 700; background: color-mix(in srgb, var(--k) var(--tint), var(--screen)); }
+    .so-write textarea { display: block; padding: 9px 12px; min-height: 84px; max-height: 220px; field-sizing: content; resize: none; line-height: 1.45; }
+    .so-write .end { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .so-write .end button { min-height: 38px; }
+
+    /* Nothing picked yet, or a finished plan */
+    .so-start { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .so-start button { display: flex; flex-direction: column; text-align: left; border: 1px solid var(--frame); border-radius: 8px; background: var(--cap); padding: 16px; min-width: 0; }
+    .so-start button:hover { border-color: var(--c); background: var(--c-soft); }
+    .so-start h3 { font: 700 19px/1.35 "Oxanium Variable", sans-serif; }
+    .so-start .so-verse { font-size: 16px; margin-top: 14px; }
+    .so-start .go { margin-top: auto; padding-top: 12px; font-weight: 700; color: var(--c); }
+
+    /* The readings aren't here yet, or didn't load */
+    .so-stop { flex: 1; display: grid; place-content: center; justify-items: center; gap: 4px; padding-bottom: 44px; text-align: center; }
+    .so-stop .btn-line { margin-top: 14px; }
+
+    /* Learn by heart */
+    #so-heart .so-verse { font-size: 18px; line-height: 1.75; }
+    .so-gap { height: 24px; vertical-align: -5px; border-radius: 4px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line), inset 0 -2px 0 var(--c); }
+    .so-gap:hover { background: var(--c-soft); }
+    .so-heart-end { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+    .so-heart-end span { margin-right: auto; font-size: 14px; color: var(--muted); }
+    .so-heart-end button { min-height: 40px; }
+    /* Earlier notes: a row opens its reading at that verse */
+    #so-older li button { flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 45px; margin: 0 -10px; padding: 0 10px; border-radius: 8px; text-align: left; }
+    #so-older li button:hover { background: var(--well); }
+    #so-older li b { flex: none; width: 104px; }
+    #so-older li button > span:last-child { flex: none; margin-left: auto; font-size: 14px; color: var(--muted); }
+    .so-more { margin: 8px 0 4px; min-height: 40px; }
+    #so-credit { padding: 0 6px 4px; font-size: 13px; line-height: 1.5; color: var(--panel-muted); text-wrap: pretty; }
+
+    /* The window with all the readings */
+    #dlg:has(.so-pick) { max-width: 660px; }
+    .so-tabs { display: flex; gap: 6px; }
+    .so-tabs button { flex: 1 1 auto; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--frame); background: var(--cap); color: var(--muted); font-weight: 700; }
+    .so-tabs button:hover { color: var(--ink); border-color: var(--c); }
+    .so-tabs button[aria-pressed="true"] { border-color: var(--c); background: var(--c-soft); color: var(--ink); }
+    .so-pick ol { height: min(480px, calc(100dvh - 300px)); min-height: 180px; margin: 12px -8px 0; padding: 0 8px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+    .so-pick li { border-bottom: 1px solid var(--line); }
+    .so-pick li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 8px; border-radius: 8px; text-align: left; }
+    .so-pick li button:hover { background: var(--well); }
+    .so-pick li button[aria-current] { background: var(--c-soft); box-shadow: inset 0 0 0 1px var(--c); }
+    .so-pick li i { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--muted); font: 700 13px/1 "B612", sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .so-pick li i.y { background: var(--c); border-color: var(--c); color: var(--on); }
+    .so-pick li [aria-current] i:not(.y) { border-color: var(--c); color: var(--ink); }
+    .so-pick li b { flex: none; width: 124px; }
+    .so-when { flex: none; font-size: 14px; color: var(--muted); }
+    .so-pick [aria-current] .so-when { color: var(--c); font-weight: 700; }
+    .so-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 14px; }
+
+    /* The label gives way when the line also holds a title or the way back */
+    @container page (max-width: 959px) { #so-study > .title:is(:has(.so-back), :has(small)) .so-words i { display: none; } }
+    @container page (max-width: 849px) { .so-g { gap: 8px; } .so-dial { width: 42px; height: 42px; } }
+    @container page (max-width: 819px) {
+      .so-strip { grid-template-columns: minmax(0, .62fr) minmax(0, 1fr); }
+      .so-wk { gap: 6px; }
+      .so-plan { padding-right: 0; }
+      .so-plan .ico { display: none; }
+      .so-plan b { font-size: 14px; } /* so the longest plan name still fits */
+      .so-line > * { width: 27px; height: 27px; margin: 2px 0; }
+      .so-g { flex-direction: column; gap: 1px; padding: 2px 4px; margin: 0; border-radius: 10px; text-align: center; }
+      .so-g b { display: none; }
+      .so-dial { width: 42px; height: 42px; }
+      #so-study > .title small, .so-words i { display: none; }
+      .so-back { padding: 0 8px; font-size: 0; gap: 0; } /* only the arrow */
+      .so-body { gap: 38px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+      .so-under { grid-template-columns: minmax(0, 1fr); }
+      .so-setup p { font-size: 14px; }
+    }
+    @container page (max-width: 719px) {
+      #so-study > .title { gap: 8px; }
+      .so-csb { display: none; } /* the end of the passage still says it */
+      .so-words { gap: 5px; }
+      .so-words button { padding: 0 8px; }
+    }
+    .so-list { display: contents; }
+    #app > main:has(> #v-soul:not([hidden])) { overflow-x: hidden; } /* no scrollbar flash while the panels slide in */
+  }
 </style>
 </head>
 
@@ -567,6 +772,11 @@
     <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.8h5"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5h16v10.5h-8.5L7 20v-4H4Z"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 10.5v5.5M13.8 10.5v5.5"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5.5 18.5C4 11 8.5 4.5 19.5 4.5c.5 10.5-5 16-14 14zM4 20.5c2.5-5 6-8 10.5-10.5"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.5c3.2 4 5.8 7 5.8 10.7a5.8 5.8 0 0 1-11.6 0C6.2 10.5 8.8 7.5 12 3.5zM9.3 14.5a2.7 2.7 0 0 0 2.4 2.7"/></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3.5 19V6M3.5 16h17v3M20.5 16v-2.2a3.3 3.3 0 0 0-3.3-3.3H10.5V16"/><circle cx="7" cy="11.7" r="1.7"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M7.2 3.8h2.6l1.7 4.2-2.1 1.5a11.5 11.5 0 0 0 5.1 5.1l1.5-2.1 4.2 1.7v2.6a2.4 2.4 0 0 1-2.6 2.4A16.5 16.5 0 0 1 4.8 6.4a2.4 2.4 0 0 1 2.4-2.6z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   </defs>
 </svg>
 
@@ -590,6 +800,7 @@
       <button class="tk" style="--k:var(--shift)" data-go="work"><i></i>Work</button>
       <button class="tk" style="--k:var(--gym)" data-go="gym"><i></i>Gym</button>
       <button class="tk" style="--k:var(--bills)" data-go="life"><i></i>Life</button>
+      <button class="tk" style="--k:var(--soul)" data-go="soul"><i></i>Soul</button>
       <button class="tk sq gap" style="--k:var(--hud)" data-go="schedule" aria-label="Schedule" title="Schedule"><i></i><svg class="ico size-5"><use href="#i-cal"/></svg></button>
       <button class="tk sq" style="--k:var(--hud)" data-go="map" data-map-link aria-label="Campus map" title="Campus map"><i></i><svg class="ico size-5"><use href="#i-pin"/></svg></button>
       <button class="tk sq" style="--k:var(--hud)" data-go="focus" id="top-focus" aria-label="Focus timer" title="Focus timer"><i></i><svg class="ico size-5"><use href="#i-timer"/></svg></button>
@@ -967,6 +1178,24 @@
       </div>
     </section>
 
+    <!-- SOUL -->
+    <section id="v-soul" aria-labelledby="h-soul" hidden>
+      <h1 id="h-soul">Soul</h1>
+      <div class="so-c">
+        <div class="so-strip">
+          <div class="du" id="so-week"></div>
+          <div class="du" id="so-gauges"></div>
+        </div>
+        <div class="du" id="so-study"></div>
+        <div class="so-under">
+          <div class="du" id="so-heart"></div>
+          <div class="du" id="so-prayers"></div>
+        </div>
+        <div class="du" id="so-older"></div>
+        <p id="so-credit"></p>
+      </div>
+    </section>
+
     <!-- SETTINGS -->
     <section id="v-settings" aria-labelledby="h-settings" hidden>
       <h1 id="h-settings" class="px-1.5 pb-4 pt-2 text-2xl font-bold text-panel-ink lg:pt-0 lg:text-3xl">Settings</h1>
@@ -1087,13 +1316,13 @@ function when(s) {
 const GRADES = { 'A+': 4, 'A': 4, 'A-': 3.7, 'B+': 3.3, 'B': 3, 'B-': 2.7, 'C+': 2.3, 'C': 2, 'C-': 1.7, 'D+': 1.3, 'D': 1, 'D-': 0.7, 'F': 0 };
 const canParse = (u) => { try { new URL(u); return true; } catch (e) { return false; } };
 const isLink = (u) => typeof u === 'string' && /^https:\/\/[^\s/]+/.test(u) && canParse(u);
-const VIEWS = ['home', 'school', 'work', 'gym', 'life', 'schedule', 'map', 'focus', 'bills', 'settings'];
-/* From 1024 px wide the page has its own frame, with Work, Gym and Life instead of Money. */
+const VIEWS = ['home', 'school', 'work', 'gym', 'life', 'soul', 'schedule', 'map', 'focus', 'bills', 'settings'];
+/* From 1024 px wide the page has its own frame, with Work, Gym, Life and Soul instead of Money. */
 const WIDE = matchMedia('(min-width: 1024px)');
-const NARROW = { work: 'bills', gym: 'home', life: 'home' };
+const NARROW = { work: 'bills', gym: 'home', life: 'home', soul: 'home' };
 const viewFor = (v) => (WIDE.matches ? { bills: 'life' } : NARROW)[v] || v;
 /* Belongs to this device or this sign-in, so it stays out of backups and sync. */
-const DEVICE = ['view', 'timer', 'base', 'base2', 'account', 'signedIn', 'askSignIn', 'guest', 'motion', 'startup', 'nova', 'chatShut'];
+const DEVICE = ['view', 'timer', 'base', 'base2', 'base3', 'account', 'signedIn', 'askSignIn', 'guest', 'motion', 'startup', 'nova', 'chatShut'];
 const keepDevice = (to, from) => { for (const k of DEVICE) to[k] = from[k]; return to; };
 const PRIORITY = { high: 0, medium: 1, low: 2 };
 const LENGTH = { focus: 25 * 60, break: 5 * 60 };
@@ -1124,12 +1353,18 @@ function clean(raw) {
   const mode = t.mode === 'break' ? 'break' : 'focus';
   const hashes = (v) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([, h]) => typeof h === 'string'));
   const size = (v, max) => (+v > 0 && +v <= max ? Math.round(+v * 100) / 100 : undefined);
+  const so = raw.soul && typeof raw.soul === 'object' ? raw.soul : {}, sg = so.goals && typeof so.goals === 'object' ? so.goals : {};
+  const whole = (v, min, max) => (+v >= min && +v <= max ? Math.round(+v) : undefined);
+  const goals = { sleep: whole(sg.sleep, 60, 840), water: whole(sg.water, 1, 20), out: whole(sg.out, 1, 600) };
+  const soul = { plan: spot(so.plan), goals: Object.values(goals).every(Boolean) ? goals : undefined };
+  /* A reading and a day are their own ids: one entry for each, so two devices write the same one. */
+  const once = () => { const had = new Set(); return (x) => !had.has(x.id) && !!had.add(x.id); };
 
   return {
     theme: raw.theme === 'dark' || raw.theme === 'light' ? raw.theme : null,
     view: VIEWS.includes(raw.view) ? raw.view : 'home',
     lastExport: isDate(raw.lastExport) ? raw.lastExport : null,
-    base: hashes(raw.base), base2: hashes(raw.base2),
+    base: hashes(raw.base), base2: hashes(raw.base2), base3: hashes(raw.base3),
     account: typeof raw.account === 'string' && /^[\w:.-]+\/[\w-]+$/.test(raw.account) ? raw.account : null, /* whose planner `base` describes */
     signedIn: raw.signedIn === true,
     askSignIn: raw.askSignIn === true, /* sign in again for every new tab */
@@ -1151,6 +1386,14 @@ function clean(raw) {
     gym: raw.gym && typeof raw.gym === 'object' && raw.gym.goal >= 0 && raw.gym.goal <= 14 ? { goal: Math.round(raw.gym.goal) } : undefined,
     workouts: list(raw.workouts).filter((w) => text(w.name) && isDate(w.date))
       .map((w) => ({ id: id(w.id), name: text(w.name, 80), date: w.date, time: isTime(w.time) ? w.time : undefined, mins: size(w.mins, 1440), miles: size(w.miles, 999), done: w.done === true })),
+    /* The Soul page: the plan you picked and your care goals. Neither can be cleared, so a save without them comes from an older copy of this page. */
+    soul: soul.plan || soul.goals ? soul : undefined,
+    soulReads: list(raw.soulReads).filter((r) => spot(r.id) && isDate(r.date)).filter(once()).map((r) => ({ id: r.id, date: r.date })),
+    soulNotes: list(raw.soulNotes).filter((n) => spot(n.reading) && whole(n.v, 1, 200) && text(n.text, 1000) && isDate(n.date))
+      .map((n) => ({ id: id(n.id), reading: n.reading, v: whole(n.v, 1, 200), kind: ['see', 'mean', 'do'].includes(n.kind) ? n.kind : 'see', text: text(n.text, 1000), date: n.date, todo: spot(n.todo) })),
+    care: list(raw.care).filter((c) => isDate(c.id)).filter(once())
+      .map((c) => ({ id: c.id, sleep: whole(c.sleep, 1, 1440), water: whole(c.water, 1, 30), out: whole(c.out, 1, 1440), call: c.call === true || undefined })).filter((c) => c.sleep || c.water || c.out || c.call),
+    prayers: list(raw.prayers).filter((p) => text(p.text)).map((p) => ({ id: id(p.id), text: text(p.text), prayedOn: isDate(p.prayedOn) ? p.prayedOn : undefined })),
     pay: { mode: py.mode === 'salary' ? 'salary' : 'hourly', rate: amount(py.rate, 10000), hours: amount(py.hours, 400), ot: amount(py.ot, 400), salary: amount(py.salary, 1e8),
       freq: ['weekly', 'biweekly', 'semimonthly', 'monthly'].includes(py.freq) ? py.freq : 'biweekly', status: ['single', 'mfj', 'hoh'].includes(py.status) ? py.status : 'single',
       st: ['IN', 'OH', 'none', 'other'].includes(py.st) ? py.st : 'IN', stRate: amount(py.stRate, 20), local: amount(py.local, 10), pretax: amount(py.pretax, 1e6), start: isDate(py.start) ? py.start : undefined },
@@ -1189,7 +1432,7 @@ function load() {
   let text = null;
   try { text = localStorage.getItem(KEY); } catch (e) { return clean(null); }
   if (!text) return clean(null);
-  try { return clean(withGym(JSON.parse(text))); }
+  try { return clean(withSoul(withGym(JSON.parse(text)))); }
   catch (e) {
     try { localStorage.setItem(KEY + '-unreadable', text); } catch (e2) {}
     return clean(null);
@@ -1206,6 +1449,19 @@ function withGym(raw) {
   } catch (e) {}
   return raw;
 }
+/* The same for the Soul page: a copy from before it existed drops all four lists. */
+const SOUL_LISTS = ['soulReads', 'soulNotes', 'care', 'prayers'];
+const noSoul = (raw) => !SOUL_LISTS.some((k) => Array.isArray(raw[k]));
+function withSoul(raw) {
+  if (!raw || typeof raw !== 'object' || !noSoul(raw)) return raw;
+  try {
+    const g = JSON.parse(localStorage.getItem(KEY + '-soul'));
+    if (g && !noSoul(g) && (!g.account || g.account === raw.account)) return { ...raw, ...Object.fromEntries(SOUL_LISTS.map((k) => [k, g[k]])), soul: raw.soul || g.soul, base3: g.account ? g.base3 : {} };
+  } catch (e) {}
+  return raw;
+}
+/* The plan and the care goals this device has, where `next` has none. */
+const keepSoul = (next) => { if (state.soul) next.soul = { plan: next.soul?.plan || state.soul.plan, goals: next.soul?.goals || state.soul.goals }; };
 
 function save() { store_local(); schedulePush(); }
 let erased = false; /* set while this device is being erased, so nothing is written back */
@@ -1214,14 +1470,15 @@ function store_local() {
   let ok = true;
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
-    const { account, workouts, gym, base2 } = state;
+    const { account, workouts, gym, base2, soul, soulReads, soulNotes, care, prayers, base3 } = state;
     if (workouts.length || gym || Object.keys(base2).length || localStorage.getItem(KEY + '-gym')) localStorage.setItem(KEY + '-gym', JSON.stringify({ account, workouts, gym, base2 }));
+    if (soul || SOUL_LISTS.some((k) => state[k].length) || Object.keys(base3).length || localStorage.getItem(KEY + '-soul')) localStorage.setItem(KEY + '-soul', JSON.stringify({ account, soul, soulReads, soulNotes, care, prayers, base3 }));
   } catch (e) { ok = false; }
   $('#storage-warning').hidden = ok || syncState === 'on' || syncState === 'loading';
 }
 const commit = () => { save(); render(); };
-/* NOVA's conversation is planner data too: it goes when the planner goes. */
-function forgetChat() { try { localStorage.removeItem(KEY + '-chat'); } catch (e) {} dropChat(); }
+/* NOVA's conversation and a note you're still writing are planner data too: they go when the planner goes. */
+function forgetChat() { try { localStorage.removeItem(KEY + '-chat'); } catch (e) {} dropChat(); soulDrafts = {}; soulPick = soulAt = null; }
 
 /* ============================================================
    Sync. Each item is also kept in a private store that follows you
@@ -1232,11 +1489,11 @@ function forgetChat() { try { localStorage.removeItem(KEY + '-chat'); } catch (e
    state.base remembers what was last in step, so a change here, a
    change on another device and a deletion can be told apart.
    ============================================================ */
-const LISTS = ['assignments', 'courses', 'semesters', 'tasks', 'bills', 'blocks', 'workouts'];
-/* Workouts have a record of their own. An older copy of this page deletes whatever `base` lists that it
-   doesn't know, so workouts must never appear there. */
-const baseOf = (id) => (id.startsWith('workouts.') ? state.base2 : state.base);
-const baseIds = () => [...Object.keys(state.base), ...Object.keys(state.base2)];
+const LISTS = ['assignments', 'courses', 'semesters', 'tasks', 'bills', 'blocks', 'workouts', ...SOUL_LISTS];
+/* Workouts and the Soul page have records of their own, as they came later. An older copy of this page deletes whatever `base` lists that it
+   doesn't know, so what it can't know must never appear there. */
+const baseOf = (id) => { const l = id.split('.')[0]; return l === 'workouts' ? state.base2 : SOUL_LISTS.includes(l) ? state.base3 : state.base; };
+const baseIds = () => [...Object.keys(state.base), ...Object.keys(state.base2), ...Object.keys(state.base3)];
 const published = !!(window.claude && window.claude.use);
 /* The web config from Firebase: Project settings, Your apps. It isn't a secret; firestore.rules is
    what keeps your data private. While this is null, the page has no sign-in and doesn't sync. */
@@ -1262,7 +1519,7 @@ function hash(v) {
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (b >>> 0).toString(36) + (a >>> 0).toString(36);
 }
-const settingsOf = ({ remind, prior, pay, goal, campus, gym }) => ({ remind, prior, pay, goal, campus, gym });
+const settingsOf = ({ remind, prior, pay, goal, campus, gym, soul }) => ({ remind, prior, pay, goal, campus, gym, soul });
 function localDocs() {
   const docs = new Map([['settings', settingsOf(state)]]);
   for (const l of LISTS) for (const x of state[l]) docs.set(`${l}.${x.id}`, x);
@@ -1276,12 +1533,14 @@ function merge(snap) {
   const mine = localDocs(), theirs = new Map(snap.docs.map((d) => [d.id, d.data()]));
   let changed = false;
   /* "settings" is never deleted, so if it's gone the whole store was emptied. Upload again rather than delete everything here. */
-  if (cloud && state.base.settings && !theirs.has('settings') && !busy.size) { state.base = {}; state.base2 = {}; }
+  if (cloud && state.base.settings && !theirs.has('settings') && !busy.size) { state.base = {}; state.base2 = {}; state.base3 = {}; }
   for (const id of new Set([...mine.keys(), ...theirs.keys(), ...baseIds()])) {
     if (busy.has(id)) { snapWhileBusy = true; continue; }
     const l = mine.has(id) ? hash(mine.get(id)) : undefined, r = theirs.has(id) ? hash(theirs.get(id)) : undefined, b = baseOf(id)[id];
     if (l === r) { if (l === undefined) delete baseOf(id)[id]; else baseOf(id)[id] = l; continue; }
-    if (b === undefined ? r === undefined : l !== b) continue; /* new or edited here: keep it */
+    /* An older copy of this page in this browser records the settings without the plan. That isn't an edit here, so a newer plan still comes in. */
+    const same = l === b || (id === 'settings' && b !== undefined && r !== undefined && state.soul && hash(settingsOf({ ...state, soul: undefined })) === b);
+    if (b === undefined ? r === undefined : !same) continue; /* new or edited here: keep it */
     if (b === undefined && id === 'settings' && r === blankSettings()) continue; /* a device with nothing filled in signed in first: keep what's here */
     changed = take(id, theirs.get(id)) || changed;
   }
@@ -1293,6 +1552,7 @@ function take(id, data) {
     const c = clean(data);
     state.base[id] = hash(settingsOf(c));
     if (!c.gym) c.gym = state.gym; /* saved by an older copy of this page: keep the workout goal, and upload it again */
+    keepSoul(c);
     Object.assign(state, settingsOf(c));
     return true;
   }
@@ -1408,7 +1668,7 @@ function connect(u) {
     dlg.onConfirm = () => { dlg.close(); forgetChat(); state = Object.assign(clean(null), { theme: state.theme, motion: state.motion, startup: state.startup, askSignIn: state.askSignIn }); connect(u); };
     return;
   }
-  if (!state.account) { state.base = {}; state.base2 = {}; }
+  if (!state.account) { state.base = {}; state.base2 = {}; state.base3 = {}; }
   state.account = who; state.signedIn = true; state.guest = false; person = u; syncState = 'loading';
   store_local(); render();
   const slow = slowNote();
@@ -1512,7 +1772,7 @@ async function eraseDevice(el) {
     try { await window.firebase.auth().signOut(); } catch (e) { dlg.close(); return toast('Couldn’t sign out, so nothing was erased. Try again.'); }
   }
   erased = true;
-  try { for (const k of ['', '-checked', '-unreadable', '-gym', '-chat']) localStorage.removeItem(KEY + k); sessionStorage.removeItem(KEY + '-booted'); } catch (e) {}
+  try { for (const k of ['', '-checked', '-unreadable', '-gym', '-soul', '-chat']) localStorage.removeItem(KEY + k); sessionStorage.removeItem(KEY + '-booted'); } catch (e) {}
   location.reload();
 }
 function renderSyncButton() {
@@ -2516,7 +2776,7 @@ function drawAll() {
     b.dataset.go === state.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 
   renderTheme(); renderHome(); renderSchool(); renderSchedule(); renderMap(); renderWork(); renderBills(); renderTimer(); renderSettings();
-  renderDeck(); renderShiftPage(); renderGym(); renderLife(); drawChat();
+  renderDeck(); renderShiftPage(); renderGym(); renderLife(); renderSoul(); drawChat();
   if (opened) shownView = state.view;
   if (entering || (opened && !booting)) enterSection();
 }
@@ -2928,12 +3188,14 @@ async function importBackup(file) {
   let raw;
   try { raw = JSON.parse(await file.text()); } catch (e) { return fail('That file can’t be read. Choose the .json file you exported from here.'); }
   if (!raw || !LISTS.some((k) => Array.isArray(raw[k]))) return fail('That file isn’t a backup. Choose the .json file you exported from here.');
-  const next = clean(raw), older = !Array.isArray(raw.workouts) && state.workouts.length > 0;
+  const next = clean(raw), older = !Array.isArray(raw.workouts) && state.workouts.length > 0, bare = noSoul(raw), olderSoul = bare && (state.soul || SOUL_LISTS.some((k) => state[k].length));
   if (older) next.workouts = state.workouts; /* a backup from before workouts existed says nothing about them */
   if (!raw.gym) next.gym = state.gym;
+  if (bare) for (const k of SOUL_LISTS) next[k] = state[k];
+  keepSoul(next);
   keepDevice(next, state); next.theme = next.theme || state.theme;
-  const found = [plural(next.assignments.length, 'assignment'), plural(next.courses.length, 'class', 'classes'), plural(next.semesters.length, 'past semester'), plural(next.tasks.length, 'task'), plural(next.bills.length, 'bill'), plural(next.blocks.length, 'scheduled block'), !older && next.workouts.length && plural(next.workouts.length, 'workout')].filter(Boolean).join(', ');
-  openDialogAgain('Replace everything?', `<p>This backup has ${found}. Importing it replaces everything here now.${older ? ' It was made before workouts were added, so your workouts stay.' : ''}</p>
+  const found = [plural(next.assignments.length, 'assignment'), plural(next.courses.length, 'class', 'classes'), plural(next.semesters.length, 'past semester'), plural(next.tasks.length, 'task'), plural(next.bills.length, 'bill'), plural(next.blocks.length, 'scheduled block'), !older && next.workouts.length && plural(next.workouts.length, 'workout'), !bare && next.soulNotes.length && plural(next.soulNotes.length, 'note'), !bare && next.prayers.length && plural(next.prayers.length, 'prayer')].filter(Boolean).join(', ');
+  openDialogAgain('Replace everything?', `<p>This backup has ${found}. Importing it replaces everything here now.${older && olderSoul ? ' It was made before workouts and Soul were added, so those stay as they are.' : older ? ' It was made before workouts were added, so your workouts stay.' : olderSoul ? ' It was made before Soul was added, so your Soul page stays as it is.' : ''}</p>
     <div class="mt-5 flex gap-3"><button class="btn-line flex-1" data-act="close">Cancel</button><button class="btn-solid flex-1" data-act="confirm-import">Replace</button></div>`);
   dlg.onConfirm = () => {
     const old = state;
@@ -3947,16 +4209,435 @@ Object.assign(ACT, {
 });
 
 /* ============================================================
-   9. NOVA's chat. NOVA is a small program on this computer that
+   9. Soul: a short Bible reading a day with notes beside its verses,
+      care for today, a verse to learn, and prayers. Wide windows only.
+      The readings are in bible-data.js, which loads the first time this
+      page opens. That file isn't on claude.ai, so the page is left out
+      there. NOVA gets nothing from here: forNova() must stay without it.
+   ============================================================ */
+const hasSoul = !published, BIBLE_FILE = 'bible-data.js?v=1';
+const SOUL_GOALS = { sleep: 480, water: 8, out: 20 };
+/* The kinds of note: title, color, button, and the hint in the empty box. */
+const SOUL_KIND = { see: ['What stands out', 'hud', 'Stands out', 'A word, a promise, a question'], mean: ['What it means', 'soul', 'It means', 'In your own words'], do: ['What I’ll do', 'study', 'I’ll do', 'One small thing for today'] };
+let BIBLE = null, soulFile = ''; /* '', 'coming', 'here' or 'lost' */
+let soulPick = null, soulAt = null, soulMoved = false; /* a reading opened by hand, the one on the screen, and whether you just chose another */
+let soulLit = -1, soulHot = 0, soulAll = false, soulTab = null, soulCover = { key: '', step: 0 }; /* the repeated word and the verse that are lit */
+let soulDrafts = {}; /* a note being written, { v, kind, text, id }, one for each reading. Kept until the page is closed */
+const soulPeeked = new Set();
+
+function loadBible(retry) {
+  const s = document.createElement('script'), done = (ok) => { if (ok) BIBLE = window.BIBLE_DATA; else s.remove(); soulFile = ok ? 'here' : 'lost'; render(); if (retry && document.activeElement === document.body) (ok ? passageFocus() : $('#soul-retry')?.focus()); };
+  soulFile = 'coming'; s.src = BIBLE_FILE; s.onload = () => done(!!window.BIBLE_DATA); s.onerror = () => done(false);
+  document.head.append(s);
+}
+const planOf = (id) => BIBLE.plans.find((p) => p.id === id), myPlan = () => planOf(state.soul?.plan);
+/* Saved items can name a reading this copy doesn't have. It's kept, and skipped here. */
+const readingOf = (id) => (Object.hasOwn(BIBLE.readings, id) ? BIBLE.readings[id] : null);
+const readOn = (id) => find('soulReads', id)?.date;
+const setSoul = (change) => { state.soul = { ...state.soul, ...change }; };
+/* Today's reading is the first one that wasn't read before today, so it stays once it's marked as read. */
+const soulToday = () => myPlan()?.readings.find((id) => !(readOn(id) < today())) || null; /* null: no plan, or it's finished */
+const soulShown = () => soulPick || soulToday();
+const soulGo = (id) => { soulPick = id; soulMoved = true; };
+const notesOn = (id) => state.soulNotes.filter((n) => n.reading === id).sort((a, b) => a.v - b.v || (a.id < b.id ? -1 : 1));
+const kindVar = (k) => `--k:var(--${SOUL_KIND[k][1]})`;
+const soulPut = (el, html) => { if (el.so !== html) { el.innerHTML = html; el.so = html; } };
+const soulWhen = (day) => (day === today() ? 'Today' : day > addDays(today(), -7) ? fmt(day, { weekday: 'long' }) : fmt(day, { month: 'short', day: 'numeric', ...(day.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }) }));
+
+const oneLine = (v) => v.lines.filter((l) => l !== 'Selah').join(' ').replace(/— /g, '—');
+/* Quotation marks around a verse. The Bible's own marks count: a verse often opens a speech that ends later. */
+const quoted = (t) => { const a = t.split('“').length, b = t.split('”').length; return a > b ? t + '”' : b > a ? '“' + t : a > 1 ? t : `“${t}”`; };
+const quoteOf = (id, from, to) => {
+  const vs = readingOf(id).verses.filter((v) => v.n >= from && v.n <= to);
+  return quoted(vs[0].poem ? vs.flatMap((v) => v.lines).join('\n') : vs.map(oneLine).join(' ')).split('\n').map((l) => `<span class="block">${esc(l)}</span>`).join('');
+};
+
+/* ---- This week: seven days on one line ---- */
+const soulDots = (dot) => `<div class="so-line">${Array.from({ length: 7 }, (_, i) => dot(addDays(weekStart(today()), i), i, 'SMTWTFS'[i])).join('')}</div>`;
+function soulWeek() {
+  const t = today(), p = myPlan(), now = soulToday(), order = BIBLE.plans.flatMap((x) => x.readings), ahead = p ? p.readings.filter((id) => !readOn(id)) : [];
+  let k = 0;
+  const dots = soulDots((day, i, letter) => {
+    const any = state.soulReads.some((r) => r.date === day), read = order.filter((id) => readOn(id) === day);
+    const due = !p || day < t || any || (i === 6 && day > t) ? null : ahead[k++], ids = read.length ? read : due ? [due] : [];
+    const said = `${fmt(day, { weekday: 'long' })}${ids.length ? `: ${ids.map((id) => readingOf(id).ref).join(' and ')}${any ? ', read' : ''}` : any ? ': read' : !p ? '' : day < t ? ': no reading' : i === 6 ? ': catch up or rest' : ': nothing planned'}`;
+    const look = `class="${day === t ? 'now' : ''} ${any ? 'done' : ''} ${p && !ids.length && !any ? 'rest' : ''} ${soulPick && ids.includes(soulPick) ? 'on' : ''}" title="${esc(said)}" aria-label="${esc(said)}"`;
+    return ids.length ? `<button ${look} data-act="soul-day" data-id="${ids.join(' ')}">${letter}</button>` : `<span ${look} role="img">${letter}</span>`;
+  });
+  const all = p && p.readings.length;
+  return `<div class="so-wk">${p ? `<button class="so-plan" data-act="soul-plan" id="soul-plan-name" title="${esc(p.name)}. Choose what to read"><b class="truncate">${esc(p.name)}</b>${icon('right', 'size-4')}</button><span class="nums" title="${p.readings.filter(readOn).length} of ${all} read">${now ? p.readings.indexOf(now) + 1 : all} of ${all}</span>`
+    : '<b>No plan yet</b><span>Seven days, no rush</span>'}</div>${dots}`;
+}
+const plainWeek = () => `<div class="so-wk"><b>This week</b></div>${soulDots((day, i, letter) => {
+  const read = state.soulReads.some((r) => r.date === day), said = `${fmt(day, { weekday: 'long' })}${read ? ': read' : ''}`;
+  return `<span class="${day === today() ? 'now' : ''} ${read ? 'done' : ''}" role="img" title="${said}" aria-label="${said}">${letter}</span>`;
+})}`;
+
+/* ---- Care: four dials ---- */
+const careOn = (day) => ({ sleep: 0, water: 0, out: 0, call: false, ...JSON.parse(JSON.stringify(find('care', day) || {})) });
+/* Zero is left out, and a day with nothing in it isn't kept. */
+function setCare(day, change) {
+  let c = find('care', day);
+  if (!c) state.care.push(c = { id: day });
+  for (const [k, v] of Object.entries(change)) c[k] = v || undefined;
+  if (!c.sleep && !c.water && !c.out && !c.call) state.care = state.care.filter((x) => x !== c);
+}
+const dial = (part, name, extra = '') => `<span class="so-dial"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="20"/><circle class="v" cx="23" cy="23" r="20" pathLength="100" stroke-dasharray="${Math.min(100, part * 100).toFixed(1)} 100" transform="rotate(-90 23 23)" ${part ? '' : 'stroke-opacity="0"'}/>${extra}</svg>${icon(name)}</span>`;
+function soulCare() {
+  const c = careOn(today()), g = state.soul?.goals;
+  if (!g) return '<div class="so-setup"><p>Sleep, water, time outside, a call home. Track what helps.</p><button class="btn-line" id="soul-set-up" data-act="soul-care">Set up care</button></div>';
+  const one = (id, act, first, label, title, value, face) => `<button class="so-g" id="soul-${id}-dial" data-act="${act}" ${first ? `data-id="${first}"` : ''} aria-label="${label}" title="${label}">${face}<span><b>${title}</b><span class="nums">${value}</span></span></button>`;
+  const slept = c.sleep ? hours(c.sleep * 6e4) : 'Not yet', water = c.water > g.water ? `${c.water} cups` : `${c.water} of ${g.water}`, out = c.out >= g.out || g.out > 99 ? `${c.out} min` : `${c.out} of ${g.out} min`; /* a big goal shows in the label, so four dials always fit */
+  return `<div class="so-gs">${one('sleep', 'soul-care', 'h', `Sleep, ${slept}. Update`, 'Sleep', slept, dial(c.sleep / g.sleep, 'bed'))}
+    ${one('water', 'soul-water', '', `Water, ${c.water} of ${g.water} cups. Add one`, 'Water', water, dial(c.water / g.water, 'drop', '<circle class="b" cx="39" cy="38" r="9"/><path d="M39 34.5v7M35.5 38h7"/>'))}
+    ${one('outside', 'soul-care', 'out', `Outside, ${c.out} of ${g.out} min. Update`, 'Outside', out, dial(c.out / g.out, 'leaf'))}
+    ${one('call', 'soul-call', '', c.call ? 'Called home today' : 'Tick off a call home', 'Call home', c.call ? 'Done' : 'Not yet', dial(c.call ? 1 : 0, c.call ? 'check' : 'phone'))}</div>`;
+}
+function careForm(first) {
+  const day = today(), c = careOn(day), g = state.soul?.goals || SOUL_GOALS;
+  const num = (label, key, value, min, max) => field(label, `<input class="field" type="number" name="${key}" min="${min}" max="${max}" step="1" inputmode="numeric" value="${value}" ${min ? 'required' : ''}>`);
+  openDialog('Care today', `<form class="space-y-4">
+    <div class="grid grid-cols-2 gap-3">${num('Hours slept', 'h', Math.floor(c.sleep / 60), 0, 24)}${num('And minutes', 'm', c.sleep % 60, 0, 59)}
+    ${num('Cups of water', 'water', c.water, 0, 30)}${num('Minutes outside', 'out', c.out, 0, 1440)}</div>
+    <p class="border-t border-line pt-4 font-bold">Your goals</p>
+    <div class="grid grid-cols-3 gap-3">${num('Sleep, h', 'gs', Math.round(g.sleep / 60), 1, 14)}${num('Cups', 'gw', g.water, 1, 20)}${num('Outside, min', 'go', g.out, 1, 600)}</div>
+    <p class="text-sm text-muted">Just for you. NOVA can’t read it.</p>
+    ${actions('Save')}</form>`, (f) => {
+    /* Only what was changed here is written, so a cup added on another device meanwhile stays. */
+    const got = { sleep: Math.min(1440, +f.h * 60 + +f.m), water: +f.water, out: +f.out }, goals = { sleep: +f.gs * 60, water: +f.gw, out: +f.go };
+    setCare(day, Object.fromEntries(Object.entries(got).filter(([k, v]) => v !== c[k])));
+    if (!state.soul?.goals || Object.keys(goals).some((k) => goals[k] !== g[k])) setSoul({ goals });
+  });
+  const spot = dlg.querySelector(`[name="${first || 'h'}"]`);
+  spot.focus(); spot.select();
+}
+
+/* ---- The passage ---- */
+/* Finds the repeated words in a line. Longest first, so "Father’s" isn't cut to "Father". */
+function wordFinder(words) {
+  const all = words.flatMap((forms, i) => forms.map((w) => [w.toLowerCase(), i])).sort((a, b) => b[0].length - a[0].length);
+  return { re: new RegExp(`\\b(?:${all.map(([w]) => w).join('|')})\\b`, 'gi'), which: new Map(all) };
+}
+const markWords = (line, f) => (f ? esc(line).replace(f.re, (m) => `<mark data-w="${f.which.get(m.toLowerCase())}">${m}</mark>`) : esc(line));
+const wordCount = (r, forms) => { const { re } = wordFinder([forms]); return r.verses.reduce((n, v) => n + v.lines.reduce((m, l) => m + (l.match(re) || []).length, 0), 0); };
+/* The title shows only when the passage starts in the middle of a section and has no heading of its own. */
+function soulHead(id) {
+  const r = readingOf(id), day = readOn(id), now = soulToday();
+  return `${soulPick ? `<button class="so-back" id="soul-back" data-act="soul-today" title="${now ? 'Back to today’s reading' : 'Back'}" aria-label="${now ? 'Back to today’s reading' : 'Back'}">${icon('left', 'size-4')}${now ? 'Today' : 'Back'}</button>` : ''}<span>${esc(r.ref)}</span><abbr class="so-csb" title="${esc(BIBLE.name)}">${esc(BIBLE.short)}</abbr>${r.verses[0].head ? '' : `<small class="truncate" title="${esc(r.title)}">${esc(r.title)}</small>`}
+  <div class="so-words" role="group" aria-label="Words this passage repeats">${r.words ? `<i>Repeated words</i>${r.words.map((forms, i) => `<button id="soul-word-${i}" data-act="soul-word" data-id="${i}" aria-pressed="${i === soulLit}" title="Light up “${esc(forms[0])}” in the text">${esc(forms[0])} <b class="nums">${wordCount(r, forms)}</b></button>`).join('')}` : ''}</div>
+  <button class="add ${day ? 'off' : ''}" id="soul-done" data-act="soul-read" aria-pressed="${!!day}" ${day ? `title="Read ${day === today() ? 'today' : 'on ' + fmt(day, { month: 'long', day: 'numeric' })}"` : ''}>${day ? `${icon('check', 'size-4')}Read` : 'Mark as read'}</button>`;
+}
+function soulText(id) {
+  const r = readingOf(id), f = r.words && wordFinder(r.words);
+  return r.verses.map((v) => {
+    const lines = v.lines.map((l) => (l === 'Selah' ? '<i class="selah">Selah</i>' : v.poem ? `<span class="ln">${markWords(l, f)}</span>` : markWords(l, f))).join(v.poem ? '' : ' ');
+    return `${v.head ? `<h3>${esc(v.head)}</h3>` : ''}${v.sub ? `<p class="so-sub">${esc(v.sub)}</p>` : ''}<div class="vs" data-v="${v.n}" data-act="soul-verse"><button class="nums" data-act="soul-verse" data-v="${v.n}" aria-label="Write a note on verse ${v.n}">${v.n}</button><p>${lines}</p></div>`;
+  }).join('') + `<p class="so-end">${esc(BIBLE.name)} (${esc(BIBLE.short)})${isLink(r.more) ? ` <a href="${esc(r.more)}" target="_blank" rel="noopener noreferrer">Read all of ${esc(r.chapter)}</a>` : ''}</p>`;
+}
+
+/* ---- The notes beside it ---- */
+const noteBox = () => $('#soul-write');
+const noteFocus = () => noteBox()?.focus({ preventScroll: true });
+const draftChanged = (d) => { const n = d && d.id && find('soulNotes', d.id); return !!d && (n ? d.text.trim() !== n.text || d.kind !== n.kind || d.v !== n.v : !!d.text.trim()); };
+const growBox = window.CSS && CSS.supports('field-sizing', 'content') ? () => {} : (el) => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; };
+/* The box is made once for each note and never redrawn, so the words, the caret and the scroll stay
+   when a change from another device redraws the page around it. */
+function drawWriter(col, id) {
+  const d = soulDrafts[id];
+  let box = col.querySelector('.so-write');
+  if (box && box.draft !== d) { box.remove(); box = null; }
+  if (!d) return;
+  if (!box) {
+    box = document.createElement('div'); box.className = 'so-write'; box.draft = d;
+    box.innerHTML = `<div class="flex items-baseline gap-3"><b></b><span class="ml-auto text-sm text-muted">Just for you</span></div>
+      <div class="kinds" role="group" aria-label="Kind of note">${Object.entries(SOUL_KIND).map(([k, m]) => `<button data-act="soul-note-kind" data-id="${k}" style="${kindVar(k)}">${m[2]}</button>`).join('')}</div>
+      <textarea class="field" id="soul-write" maxlength="1000"></textarea>
+      <div class="end"><button class="btn-solid" data-act="soul-note-save">Save note</button><button class="btn-line" data-act="soul-note-cancel">Cancel</button>${d.id ? '<button class="btn-line text-danger ml-auto" data-act="soul-note-delete">Delete</button>' : ''}</div>`;
+    col.prepend(box);
+    const area = box.querySelector('textarea');
+    area.value = d.text; area.setSelectionRange(d.text.length, d.text.length); growBox(area);
+  }
+  const area = box.querySelector('textarea');
+  box.style.cssText = kindVar(d.kind); box.querySelector('b').textContent = `${d.id ? 'Edit note' : 'New note'}, verse ${d.v}`;
+  area.placeholder = SOUL_KIND[d.kind][3]; area.setAttribute('aria-label', `Your note on verse ${d.v}`);
+  for (const b of box.querySelectorAll('.kinds button')) b.setAttribute('aria-pressed', b.dataset.id === d.kind);
+}
+function noteHtml(n) {
+  const t = n.kind === 'do' && n.todo && find('tasks', n.todo);
+  return `<article class="so-note" data-v="${n.v}" data-note="${n.id}" style="${kindVar(n.kind)}"><div class="hd"><button data-act="soul-note-go" data-id="${n.id}" title="Go to verse ${n.v}"><b>${SOUL_KIND[n.kind][0]}</b><span class="nums">Verse ${n.v}</span></button><button class="icon-btn" data-act="soul-note-edit" data-id="${n.id}" aria-label="Edit note on verse ${n.v}">${icon('edit')}</button></div>
+    <p>${esc(n.text)}</p>${n.kind !== 'do' ? '' : t ? `<span class="do">${icon('check', 'size-4')}${taskDone(t) ? 'Done' : 'On your to-do list'}</span>` : `<button class="do" data-act="soul-note-todo" data-id="${n.id}" title="Copies this to your to-do list${state.nova ? ', which NOVA can read' : ''}">${icon('plus', 'size-4')}Add to to-dos</button>`}</article>`;
+}
+function notesHtml(id) {
+  const d = soulDrafts[id], list = notesOn(id).filter((n) => !d || n.id !== d.id).map(noteHtml).join('');
+  if (d) return `${list}<p class="so-tip">Just for you. NOVA can’t read them.</p>`;
+  return list ? `${list}<p class="so-tip">Click any verse to add a note. Just for you, NOVA can’t read them.</p>`
+    : '<div class="so-guide"><h3>No notes yet</h3><ol><li><i>1</i><span><b>Read it once</b> without stopping.</span></li><li><i>2</i><span><b>Click a verse</b> that stands out.</span></li><li><i>3</i><span><b>Write one thing</b> you’ll do.</span></li></ol></div><p class="so-tip">Notes are just for you. NOVA can’t read them.</p>';
+}
+
+/* The thin lines from a verse to its note. They follow both sides as you scroll. */
+function drawLines() {
+  const body = $('#so-study .so-body');
+  if (!body || !body.clientWidth) return;
+  const at = (el) => el.getBoundingClientRect(), B = at(body), T = at(body.querySelector('.so-text')), N = at(body.querySelector('.so-notes'));
+  const x0 = T.right - B.left + 7, x1 = N.left - B.left, H = B.height;
+  body.querySelector('.so-lines').innerHTML = notesOn(soulAt).map((n) => {
+    const card = body.querySelector(`.so-note[data-note="${n.id}"]`), vs = body.querySelector(`.vs[data-v="${n.v}"]`);
+    if (!card || !vs) return '';
+    const y2 = at(card).top - B.top + 19, a = at(vs).top - B.top + 4, b = at(vs).bottom - B.top - 4;
+    if (y2 < 0 || y2 > H) return '';
+    const far = b < 12 ? -1 : a > H - 22 ? 1 : 0, top = Math.max(a, 1), low = Math.min(b, H - 2);
+    const y1 = far ? (far < 0 ? 12 : H - 12) : (top + low) / 2;
+    const shape = far ? `<path class="tip" d="M${x0 - 5} ${y1 + far * 4}l5 ${far * 5}l5 ${-far * 5}"/>`
+      : `<path class="tip" d="M${a < 1 ? x0 : x0 - 6} ${top.toFixed(1)}H${x0}V${low.toFixed(1)}${b > H - 2 ? '' : `H${x0 - 6}`}"/><circle cx="${x0}" cy="${y1.toFixed(1)}" r="3"/>`;
+    return `<g class="${far ? 'far' : ''} ${n.v === soulHot ? 'hot' : ''}" data-v="${n.v}" style="${kindVar(n.kind)}">${shape}<path d="M${x0} ${y1.toFixed(1)}h7L${(x1 - 10).toFixed(1)} ${y2.toFixed(1)}H${x1.toFixed(1)}"/></g>`;
+  }).join('');
+}
+/* Each note sits as close to its verse as the space allows. It stays put while you scroll, so it's easy to read. */
+function placeNotes() {
+  const body = $('#so-study .so-body');
+  if (!body || !body.clientWidth) return;
+  const col = body.querySelector('.so-notes'), all = [...col.querySelectorAll('.so-write, .so-list > *')], cards = [...col.querySelectorAll('.so-note')];
+  for (const c of cards) c.style.marginTop = '';
+  const H = col.clientHeight, room = H - all.reduce((n, c) => n + c.offsetHeight + 10, 0) - 8;
+  col.classList.toggle('full', room <= 0); /* more than fits: the end needs space to scroll clear of NOVA's small globe */
+  if (soulDrafts[soulAt] || !cards.length || room <= 0) return;
+  const text = body.querySelector('.so-text'), want = cards.map((c) => { const vs = body.querySelector(`.vs[data-v="${c.dataset.v}"]`); return vs ? vs.offsetTop - text.offsetTop : 0; });
+  const y = []; let from = 0;
+  cards.forEach((c, i) => { y[i] = want[i] < text.clientHeight ? Math.max(from, want[i]) : from; from = y[i] + c.offsetHeight + 10; });
+  let end = H - 18 - (all.length > cards.length ? all[all.length - 1].offsetHeight : 0);
+  for (let i = cards.length - 1; i >= 0; i--) { y[i] = Math.max(0, Math.min(y[i], end - cards[i].offsetHeight)); end = y[i] - 10; }
+  cards.forEach((c, i) => { const above = i ? y[i - 1] + cards[i - 1].offsetHeight + 10 : 0; c.style.marginTop = `${Math.max(0, y[i] - above).toFixed(1)}px`; });
+}
+const settleNotes = () => { if (state.view === 'soul' && soulAt) { placeNotes(); drawLines(); } };
+const toVerse = (v) => { const box = $('#so-study .so-text'), el = box && box.querySelector(`.vs[data-v="${v}"]`); if (el) box.scrollTo({ top: el.offsetTop - box.offsetTop - box.clientHeight * .3, behavior: calm ? 'auto' : 'smooth' }); };
+/* After a note closes, the keyboard goes back to its verse. */
+function focusVerse(v) {
+  const box = $('#so-study .so-text'), el = box && box.querySelector(`.vs[data-v="${v}"] > button`);
+  if (!el) return box?.focus({ preventScroll: true });
+  el.focus({ preventScroll: true });
+  const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (a.bottom > b.bottom - 26 || a.top < b.top) toVerse(v);
+}
+/* Point at a verse or a note, and the pair lights up. */
+function lightPair(v) {
+  soulHot = v;
+  for (const x of $('#so-study').querySelectorAll('.vs, .so-note, .so-lines g')) x.classList.toggle('hot', !!v && +x.dataset.v === v);
+}
+
+/* ---- Nothing picked yet, or a finished plan: three plans to choose from ---- */
+function soulStart() {
+  const p = myPlan(), n = p ? state.soulNotes.filter((x) => p.readings.includes(x.reading)).length : 0;
+  return `<h2 class="title">${p ? `You finished ${esc(p.name)}<small>${plural(p.readings.length, 'reading')}${n ? `, ${plural(n, 'note')}` : ''}</small>` : 'Pick something to read'}</h2><div class="so-start">${BIBLE.plans.map((x) => {
+    const [id, from, to] = x.sample, read = x.readings.filter(readOn).length, all = x.readings.length;
+    return `<button data-act="soul-start" data-id="${x.id}"><h3>${esc(x.name)}</h3><span class="text-sm text-muted">${read ? `${read} of ${all} read` : esc(x.about)}</span><blockquote class="so-verse">${quoteOf(id, from, to)}</blockquote><cite class="so-ref not-italic">${esc(readingOf(id).chapter)}:${from}${to > from ? `-${to}` : ''}, ${esc(BIBLE.short)}</cite><span class="go">${read === all ? 'Read it again' : read ? 'Go on reading' : 'Start reading'}</span></button>`;
+  }).join('')}</div>`;
+}
+const soulWait = () => `<h2 class="title">Bible reading</h2><div class="so-stop" role="status">${soulFile !== 'lost' ? '<p>Loading the readings…</p>'
+  : `<p>The readings didn’t load. Check your internet connection.</p>${state.soul?.plan || state.soulNotes.length ? '<p class="text-muted">Your plan and notes are safe.</p>' : ''}<button class="btn-line" id="soul-retry" data-act="soul-retry">Try again</button>`}</div>`;
+
+/* ---- Learn by heart: one verse for every six readings, words covered a few at a time, long ones first ---- */
+function soulHeart(p) {
+  const n = p.readings.indexOf(soulToday()), [id, v] = p.hearts[n < 0 ? p.hearts.length - 1 : Math.min(p.hearts.length - 1, Math.floor(n / 6))], key = `${id}:${v}`;
+  if (soulCover.key !== key) { soulCover = { key, step: 0 }; soulPeeked.clear(); } /* a new verse starts with every word showing */
+  const parts = quoted(oneLine(readingOf(id).verses.find((x) => x.n === v))).match(/[A-Za-z]+(?:[’-][A-Za-z]+)*|[^A-Za-z]+/g);
+  const list = parts.map((s, i) => i).filter((i) => /^[A-Za-z]/.test(parts[i])), order = [...list].sort((a, b) => parts[b].length - parts[a].length || a - b), all = list.length;
+  const gone = new Set(order.slice(0, Math.round(all * [0, .25, .5, .8, 1][soulCover.step])).filter((i) => !soulPeeked.has(i)));
+  return `<h2 class="title">Learn by heart<small>${esc(readingOf(id).chapter)}:${v}, ${esc(BIBLE.short)}</small></h2><blockquote class="so-verse">${parts.map((s, i) => (gone.has(i) ? `<button class="so-gap" data-act="soul-peek" data-id="${i}" aria-label="Hidden word, show it" title="Show this word" style="width:${(s.length * .56 + .3).toFixed(2)}em"></button>` : esc(s))).join('')}</blockquote>
+    <div class="so-heart-end"><span class="nums">${gone.size ? `${gone.size} of ${all} words hidden` : 'Every word is showing'}</span>${gone.size ? '<button class="btn-line" id="soul-show" data-act="soul-hide" data-id="0">Show all</button>' : ''}${soulCover.step < 4 ? `<button class="btn-solid" id="soul-hide" data-act="soul-hide" data-id="${soulCover.step + 1}">${gone.size ? 'Hide more' : 'Hide a few'}</button>` : ''}</div>`;
+}
+
+/* ---- Prayers and earlier notes ---- */
+const soulPrayers = () => `<h2 class="title">Prayers<button class="add" id="soul-add-prayer" data-act="soul-prayer">+ Prayer</button></h2>${state.prayers.length ? `<ul>${state.prayers.map((p) => { const on = p.prayedOn === today(); return `<li class="row">
+    <input type="checkbox" class="check" id="soul-p-${p.id}" data-act="soul-pray" data-id="${p.id}" ${on ? 'checked' : ''} style="accent-color:var(--c)">
+    <label for="soul-p-${p.id}" class="min-w-0 flex-1 truncate" title="${esc(p.text)}">${esc(p.text)}</label>
+    ${on ? '<span class="shrink-0 text-sm text-muted">Prayed</span>' : ''}
+    <button class="icon-btn -mr-3" data-act="soul-prayer" data-id="${p.id}" aria-label="Edit ${esc(p.text)}">${icon('edit')}</button></li>`; }).join('')}</ul>` : '<p class="so-none">Nothing on your list. Add a person or a thing on your mind.</p>'}`;
+function soulOlder(id) {
+  const list = state.soulNotes.filter((n) => n.reading !== id).sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.id < b.id ? 1 : -1));
+  if (!list.length) return '';
+  return `<h2 class="title">${soulPick ? 'Other notes' : 'Earlier notes'}<small>${plural(list.length, 'note')}</small></h2><ul>${(soulAll ? list : list.slice(0, 5)).map((n) => {
+    const r = readingOf(n.reading), ref = r ? `${esc(r.chapter)}:${n.v}` : `Verse ${n.v}`, inside = `<b class="nums">${ref}</b><span class="min-w-0 truncate" title="${esc(n.text)}">${esc(n.text)}</span><span>${soulWhen(n.date)}</span>`;
+    return `<li class="row">${r ? `<button data-act="soul-note-open" data-id="${n.id}" aria-label="Open ${ref}. ${esc(n.text)}">${inside}</button>` : `<div>${inside}</div>`}</li>`;
+  }).join('')}</ul>${list.length > 5 ? `<button class="btn-line so-more" id="soul-all-notes" data-act="soul-all-notes">${soulAll ? 'Show fewer' : `Show all ${list.length} notes`}</button>` : ''}`;
+}
+function prayerForm(id) {
+  const p = id && find('prayers', id);
+  openDialog(p ? 'Edit prayer' : 'Add prayer', `<form class="space-y-4">
+    ${field('What’s on your mind?', `<input class="field" name="text" required maxlength="200" autocomplete="off" placeholder="A friend, a worry, something good" value="${esc(p ? p.text : '')}">`)}
+    <p class="text-sm text-muted">Just for you. NOVA can’t read it.</p>
+    ${actions(p ? 'Save' : 'Add prayer', p && 'dlg-delete')}</form>`, (f) => {
+    const text = f.text.trim(), now = id && find('prayers', id);
+    if (!text) return false;
+    if (now) now.text = text; else state.prayers.push({ id: uid(), text });
+  });
+  dlg.onDelete = () => removeItem('prayers', id, 'the prayer');
+}
+
+/* ---- The window with all the readings ---- */
+function pickReading() {
+  const p = planOf(soulTab), mine = p === myPlan(), read = p.readings.filter(readOn).length, all = p.readings.length, now = mine && soulToday();
+  const body = `<div class="so-pick"><div class="so-tabs" role="group" aria-label="Plans">${BIBLE.plans.map((x) => `<button data-act="soul-tab" data-id="${x.id}" aria-pressed="${x === p}">${esc(x.name)}</button>`).join('')}</div>
+    <ol tabindex="0" aria-label="${esc(p.name)}">${p.readings.map((id, i) => { const r = readingOf(id), day = readOn(id); return `<li><button data-act="soul-open" data-id="${id}" ${id === now ? 'aria-current="true"' : ''}><i class="${day ? 'y' : ''}">${day ? icon('check', 'size-4') : i + 1}</i><b class="nums">${esc(r.ref)}</b><span class="min-w-0 flex-1 truncate" title="${esc(r.title)}">${esc(r.title)}</span><span class="so-when">${id === now ? 'Today' : day ? soulWhen(day) : ''}</span></button></li>`; }).join('')}</ol>
+    <div class="so-foot"><span class="nums text-sm text-muted">${read ? `${read} of ${all} read` : esc(p.about)}${mine ? '. This is your plan.' : ''}</span>${mine && read < all ? '' : `<button class="btn-solid" data-act="soul-start" data-id="${p.id}">${read === all ? 'Read it again' : read ? 'Go on with this plan' : 'Start this plan'}</button>`}</div></div>`;
+  const old = dlg.open && dlg.querySelector('.so-pick');
+  if (old) old.outerHTML = body; else openDialog('Choose what to read', body);
+  /* It opens at today's reading, or at the first one that isn't read. */
+  const box = dlg.querySelector('ol'), row = box.children[now ? p.readings.indexOf(now) : Math.max(0, p.readings.findIndex((id) => !readOn(id)))];
+  box.scrollTop = row.offsetTop - box.offsetTop - box.clientHeight / 2 + row.offsetHeight / 2;
+}
+
+const SOUL_FRAME = '<h2 class="title"></h2><div class="so-body"><div class="so-text" tabindex="0" role="region" aria-label="The passage"></div><div class="so-notes"><div class="so-list"></div></div><svg class="so-lines" aria-hidden="true"></svg></div>';
+function renderSoul() {
+  if (!hasSoul || !WIDE.matches || state.view !== 'soul') return;
+  if (!soulFile) loadBible();
+  const here = soulFile === 'here', study = $('#so-study');
+  if (here) {
+    /* When midnight or another device moves the reading on, a note being written stays on the screen. */
+    if (!soulPick && !soulMoved && soulAt && soulDrafts[soulAt]) soulPick = soulAt;
+    if (soulPick === soulToday()) soulPick = null;
+  }
+  soulMoved = false;
+  const id = here ? soulShown() : null, other = id !== soulAt;
+  if (other) { soulLit = -1; soulHot = 0; }
+  soulAt = id;
+  soulPut($('#so-week'), here ? soulWeek() : plainWeek()); soulPut($('#so-gauges'), soulCare());
+  soulPut(study, !here ? soulWait() : id ? SOUL_FRAME : soulStart());
+  if (id) {
+    const text = study.querySelector('.so-text'), col = study.querySelector('.so-notes'), notes = notesOn(id), d = soulDrafts[id];
+    study.dataset.word = soulLit;
+    soulPut(study.querySelector('.title'), soulHead(id)); soulPut(text, soulText(id));
+    for (const el of text.querySelectorAll('.vs')) {
+      const n = notes.find((x) => x.v === +el.dataset.v);
+      el.classList.toggle('has', !!n); el.classList.toggle('on', !!d && d.v === +el.dataset.v); el.style.cssText = n ? kindVar(n.kind) : '';
+    }
+    drawWriter(col, id); soulPut(col.querySelector('.so-list'), notesHtml(id));
+    if (other) text.scrollTop = col.scrollTop = 0;
+    settleNotes(); lightPair(soulHot);
+  }
+  const plan = here && myPlan(), older = here ? soulOlder(id) : '';
+  $('#so-heart').hidden = !plan; soulPut($('#so-heart'), plan ? soulHeart(plan) : '');
+  soulPut($('#so-prayers'), soulPrayers());
+  $('#so-older').hidden = !older; soulPut($('#so-older'), older);
+  soulPut($('#so-credit'), here ? esc(BIBLE.credit) : '');
+}
+const passageFocus = () => ($('#so-study .so-text') || $('#so-study button'))?.focus({ preventScroll: true });
+
+Object.assign(ACT, {
+  'soul-retry': () => { loadBible(true); render(); },
+  /* Care */
+  'soul-water': (el) => {
+    const day = today(), n = careOn(day).water;
+    if (n >= 30) return;
+    burst(el, 'var(--c)'); setCare(day, { water: n + 1 }); commit();
+    toast(`${plural(n + 1, 'cup')} of water today.`, { label: 'Undo', run: () => { setCare(day, { water: Math.max(0, careOn(day).water - 1) }); commit(); } }, 4000);
+  },
+  'soul-call': (el) => { const on = !careOn(today()).call; if (on) burst(el, 'var(--c)'); setCare(today(), { call: on }); commit(); },
+  'soul-care': (el) => careForm(el.dataset.id),
+  /* Prayers */
+  'soul-pray': (el) => { const p = find('prayers', el.dataset.id); if (!p) return render(); p.prayedOn = p.prayedOn === today() ? undefined : today(); if (p.prayedOn) burst(el, 'var(--c)'); commit(); },
+  'soul-prayer': (el) => prayerForm(el.dataset.id),
+  /* Picking a reading */
+  'soul-day': (el) => { const ids = el.dataset.id.split(' '); soulGo(ids[(ids.indexOf(soulAt) + 1) % ids.length]); render(); },
+  'soul-today': () => { soulGo(null); render(); passageFocus(); },
+  'soul-open': (el) => { dlg.close(); soulGo(el.dataset.id); render(); },
+  'soul-plan': () => { soulTab = (myPlan() || BIBLE.plans[0]).id; pickReading(); },
+  'soul-tab': (el) => { soulTab = el.dataset.id; pickReading(); dlg.querySelector('[aria-pressed="true"]').focus(); },
+  'soul-start': (el) => {
+    const p = planOf(el.dataset.id), was = state.soul?.plan, pick = soulPick, again = p.readings.every(readOn), gone = again ? state.soulReads.filter((r) => p.readings.includes(r.id)) : [];
+    if (again) state.soulReads = state.soulReads.filter((r) => !gone.includes(r));
+    setSoul({ plan: p.id }); soulGo(null); if (dlg.open) dlg.close();
+    commit(); passageFocus();
+    if (was) toast(again ? `Starting ${p.name} again. Your notes are still there.` : `Now reading ${p.name}.`, { label: 'Undo', run: () => {
+      for (const r of gone) if (!find('soulReads', r.id)) state.soulReads.push(r);
+      setSoul({ plan: was }); soulGo(pick); commit();
+    } });
+  },
+  'soul-read': (el) => {
+    const id = soulAt;
+    if (readOn(id)) state.soulReads = state.soulReads.filter((r) => r.id !== id); else { state.soulReads.push({ id, date: today() }); burst(el, 'var(--c)', true); }
+    soulGo(id); commit();
+  },
+  'soul-word': (el) => { soulLit = soulLit === +el.dataset.id ? -1 : +el.dataset.id; render(); },
+  /* Notes */
+  'soul-verse': (el) => {
+    const sel = getSelection(), v = +el.dataset.v, d = soulDrafts[soulAt];
+    if (el.tagName !== 'BUTTON' && !sel.isCollapsed && $('#so-study .so-text').contains(sel.anchorNode)) return; /* picking out words to copy isn't a click */
+    if (d) d.v = v; else soulDrafts[soulAt] = { v, kind: 'see', text: '' }; /* while you write, another verse takes the note along */
+    render(); $('#so-study .so-notes').scrollTop = 0; noteFocus();
+  },
+  'soul-note-kind': (el) => { soulDrafts[soulAt].kind = el.dataset.id; render(); noteFocus(); },
+  'soul-note-cancel': () => { const { v } = soulDrafts[soulAt]; delete soulDrafts[soulAt]; render(); focusVerse(v); },
+  'soul-note-save': (el) => {
+    const { id, v, kind, text: raw } = soulDrafts[soulAt], text = raw.trim(), n = id && find('soulNotes', id);
+    if (!text) return noteFocus();
+    if (n) Object.assign(n, { v, kind, text }); else state.soulNotes.push({ id: uid(), reading: soulAt, v, kind, text, date: today() }); /* also when it was deleted on another device meanwhile */
+    burst(el, `var(--${SOUL_KIND[kind][1]})`); delete soulDrafts[soulAt];
+    commit(); focusVerse(v);
+  },
+  'soul-note-edit': (el) => {
+    const n = find('soulNotes', el.dataset.id);
+    if (!n) return render();
+    if (draftChanged(soulDrafts[soulAt])) { toast('Save or cancel this note first.', null, 4000); $('#so-study .so-notes').scrollTop = 0; return noteFocus(); }
+    soulDrafts[soulAt] = { id: n.id, v: n.v, kind: n.kind, text: n.text };
+    render(); $('#so-study .so-notes').scrollTop = 0; noteFocus();
+  },
+  'soul-note-delete': () => {
+    const { id, v } = soulDrafts[soulAt]; delete soulDrafts[soulAt];
+    if (find('soulNotes', id)) removeItem('soulNotes', id, 'the note'); else render();
+    focusVerse(v);
+  },
+  'soul-note-go': (el) => toVerse(+el.closest('.so-note').dataset.v),
+  'soul-note-open': (el) => {
+    const n = find('soulNotes', el.dataset.id);
+    if (!n) return render();
+    soulGo(n.reading); render(); $('#so-study').scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    toVerse(n.v); ($(`#so-study .vs[data-v="${n.v}"] > button`) || $('#so-study .so-text')).focus({ preventScroll: true });
+  },
+  'soul-all-notes': () => { soulAll = !soulAll; render(); },
+  'soul-note-todo': (el) => {
+    const id = el.dataset.id, n = find('soulNotes', id), todo = uid();
+    if (!n) return render();
+    n.todo = todo; state.tasks.push({ id: todo, text: n.text.replace(/\s+/g, ' ').slice(0, 200).replace(/[\uD800-\uDBFF]$/, '').trim(), priority: 'medium', daily: false, doneOn: null });
+    burst(el, 'var(--study)'); commit(); $(`#so-study .so-note[data-note="${id}"] .icon-btn`)?.focus({ preventScroll: true });
+    toast(`Added to your to-dos.${state.nova ? ' NOVA can read those.' : ''}`, { label: 'Undo', run: () => {
+      const now = find('soulNotes', id);
+      state.tasks = state.tasks.filter((t) => t.id !== todo); if (now && now.todo === todo) now.todo = undefined;
+      commit();
+    } });
+  },
+  /* Learn by heart */
+  'soul-hide': (el) => { soulCover.step = +el.dataset.id; soulPeeked.clear(); render(); if (document.activeElement === document.body) $('#soul-hide, #soul-show')?.focus({ preventScroll: true }); },
+  'soul-peek': (el) => { const i = +el.dataset.id; soulPeeked.add(i); render(); const gaps = [...document.querySelectorAll('#so-heart .so-gap')]; (gaps.find((g) => +g.dataset.id > i) || gaps[0] || $('#soul-hide, #soul-show'))?.focus({ preventScroll: true }); }
+});
+{
+  const study = $('#so-study');
+  study.addEventListener('input', (e) => { if (e.target.id !== 'soul-write') return; soulDrafts[soulAt].text = e.target.value; growBox(e.target); drawLines(); });
+  study.addEventListener('keydown', (e) => {
+    if (e.target.id !== 'soul-write' || e.isComposing) return;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ACT['soul-note-save'](e.target); }
+    else if (e.key === 'Escape' && !draftChanged(soulDrafts[soulAt])) { e.preventDefault(); ACT['soul-note-cancel'](); }
+  });
+  study.addEventListener('scroll', drawLines, true);
+  study.addEventListener('mouseover', (e) => { const el = soulAt && e.target.closest('[data-v]'), v = el ? +el.dataset.v : 0; lightPair(v && notesOn(soulAt).some((n) => n.v === v) ? v : 0); });
+  study.addEventListener('mouseleave', () => lightPair(0));
+  new ResizeObserver(settleNotes).observe(study);
+  document.fonts.ready.then(settleNotes);
+  $('#v-soul').addEventListener('animationend', drawLines);
+}
+addEventListener('online', () => { if (soulFile === 'lost' && state.view === 'soul') { loadBible(); render(); } });
+
+/* ============================================================
+   10. NOVA's chat. NOVA is a small program on this computer that
       answers questions about the planner. It's off until you turn it
       on, on wide windows only, and it can only read. With each question
       it gets forNova(), a list of what it may know: no email, no
-      apartment, no Canvas links, no notes and no account details.
+      apartment, no Canvas links, no notes, nothing from the Soul page
+      and no account details.
       What NOVA writes is shown as plain text, never as HTML.
    ============================================================ */
 const NOVA_AT = 'http://127.0.0.1:8127', CHAT = KEY + '-chat', CHAT_MAX = 50;
-const NOVA_PAGE = { overview: 'home', school: 'school', work: 'work', gym: 'gym', life: 'life', schedule: 'schedule', map: 'map', focus: 'focus', settings: 'settings' };
-const PAGE_NAME = { home: 'Overview', school: 'School', work: 'Work', gym: 'Gym', life: 'Life', schedule: 'Schedule', map: 'Campus map', focus: 'Focus', settings: 'Settings' };
+const NOVA_PAGE = { overview: 'home', school: 'school', work: 'work', gym: 'gym', life: 'life', soul: 'soul', schedule: 'schedule', map: 'map', focus: 'focus', settings: 'settings' };
+const PAGE_NAME = { home: 'Overview', school: 'School', work: 'Work', gym: 'Gym', life: 'Life', soul: 'Soul', schedule: 'Schedule', map: 'Campus map', focus: 'Focus', settings: 'Settings' };
 /* What NOVA looked at: the cards that light up, and the page it offers. */
 const NOVA_LOOK = {
   due: [['due', 'school'], 'school'], classes: [['classes', 'gpa', 'school'], 'school'], gpa: [['gpa', 'school'], 'school'],
@@ -3967,7 +4648,7 @@ $('#card-classes').dataset.card = 'classes'; billCards[0].dataset.card = billCar
 const NOVA_ASK = {
   home: ['What’s due this week?', 'When do I work next?', 'Where’s my free time today?'], school: ['What’s due this week?', 'How is my GPA?'],
   work: ['When do I work next?', 'How much will I make?'], gym: ['How is my gym week?', 'Where’s my free time today?'],
-  life: ['What’s left to do today?', 'Which bills are coming up?'], schedule: ['What’s on my schedule today?', 'Where’s my free time today?']
+  life: ['What’s left to do today?', 'Which bills are coming up?'], soul: ['Where’s my free time today?', 'When do I work next?'], schedule: ['What’s on my schedule today?', 'Where’s my free time today?']
 };
 const NOVA_SAYS = {
   key: 'OpenAI refused NOVA’s key. Check the key in NOVA’s folder, then close NOVA’s window and open Start NOVA again.',
@@ -3985,7 +4666,7 @@ const NOVA_SAYS = {
   failed: 'Something went wrong in NOVA. Try asking again.'
 };
 const NOVA_FACTS = `<li>NOVA runs on this computer.</li><li>The parts of your planner a question needs go to OpenAI.</li>
-  <li>A question costs a few cents or less on your OpenAI account.</li><li>NOVA can read your planner but can’t change it.</li>`;
+  <li>A question costs a few cents or less on your OpenAI account.</li><li>NOVA can read your planner, but not your Soul page. It can’t change anything.</li>`;
 
 /* ---- What NOVA may know ---- */
 function forNova() {
@@ -4130,7 +4811,7 @@ async function askNova(text) {
 }
 function heard(r, o) {
   if (o.t === 'look' && Object.hasOwn(NOVA_LOOK, o.v)) { r.go = NOVA_LOOK[o.v][1]; r.cards = [...(r.cards || []), ...NOVA_LOOK[o.v][0]]; lightUp(r.cards); }
-  else if (o.t === 'open' && Object.hasOwn(NOVA_PAGE, o.v) && (o.v !== 'map' || hasMap)) { if (!dlg.open) goTo(NOVA_PAGE[o.v]); }
+  else if (o.t === 'open' && Object.hasOwn(NOVA_PAGE, o.v) && (o.v !== 'map' || hasMap) && (o.v !== 'soul' || hasSoul)) { if (!dlg.open) goTo(NOVA_PAGE[o.v]); }
   else if (o.t === 'text' && typeof o.v === 'string') { r.text = (r.text + o.v).slice(0, 8000); orb.hit = 1; if (!r.frame) r.frame = requestAnimationFrame(() => { r.frame = 0; if (run === r) drawChat(); }); }
   else if (o.t === 'again') { r.text = ''; drawChat(); }
   else if (o.t === 'cut') r.cut = true;
@@ -4358,6 +5039,7 @@ $main.addEventListener('scroll', () => { if (state.view === 'home') placeOrb(); 
 moveCards();
 state.view = viewFor(state.view);
 if (!hasMap) { document.querySelectorAll('[data-map-link]').forEach((b) => b.remove()); if (state.view === 'map') state.view = 'home'; }
+if (!hasSoul) { document.querySelector('[data-go="soul"]').remove(); if (state.view === 'soul') state.view = 'home'; }
 setUpApp();
 store_local();
 render();
